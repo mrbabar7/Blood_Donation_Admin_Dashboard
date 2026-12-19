@@ -1,0 +1,75 @@
+import React, { Suspense } from "react";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { AdminAuthProvider } from "./context/AdminAuthContext";
+import { ThemeProvider } from "./context/ThemeContext";
+import { RealtimeProvider } from "./context/RealtimeContext";
+import { NotificationsProvider } from "./context/NotificationsContext";
+import { SupportCallProvider } from "./context/SupportCallContext";
+import { OverlayProvider } from "./ui/overlays";
+import ProtectedRoute from "./components/ProtectedRoute";
+import Layout from "./components/Layout";
+import ComingSoon from "./components/ComingSoon";
+import PageFallback from "./components/PageFallback";
+
+import { Login, Dashboard, Users, Donors, DonorDetail, BloodRequests, RequestDetail, VerificationQueue, RegionsCities, DirectoryManagement, SupportInbox, SupportCalls, ChatMonitor, Analytics, Broadcasts, ContentHub, AppControl, AuditLogPage, TeamRoles, Settings, SeoOverview, PageMetaEditor, TechnicalSeo, RedirectsPage, SecurityCenter, Privacy, FraudAbuse, PlatformHealth, Backups, Notifications, EmailCenter, Community } from "./lazyPages";
+
+export default function App() {
+  return (
+    <ThemeProvider>
+      <OverlayProvider>
+        <AdminAuthProvider>
+          <RealtimeProvider>
+            <NotificationsProvider>
+            <BrowserRouter>
+              <SupportCallProvider>
+              <Suspense fallback={<PageFallback />}>
+              <Routes>
+                <Route path="/login" element={<Login />} />
+
+                <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
+                  <Route path="/" element={<Dashboard />} />
+                  <Route path="/users" element={<Users />} />
+                  <Route path="/donors" element={<Donors />} />
+                  <Route path="/donors/:id" element={<DonorDetail />} />
+                  <Route path="/requests" element={<BloodRequests />} />
+                  <Route path="/requests/:id" element={<RequestDetail />} />
+                  <Route path="/verification" element={<VerificationQueue />} />
+                  <Route path="/regions" element={<RegionsCities />} />
+                  <Route path="/directories/:type" element={<DirectoryManagement />} />
+                  <Route path="/support" element={<SupportInbox />} />
+                  <Route path="/calls" element={<SupportCalls />} />
+                  <Route path="/chat-monitor" element={<ChatMonitor />} />
+                  <Route path="/analytics" element={<Analytics />} />
+                  <Route path="/broadcasts" element={<Broadcasts />} />
+                  <Route path="/content" element={<ContentHub />} />
+                  <Route path="/cms" element={<Navigate to="/content?tab=pages" replace />} />
+                  <Route path="/app-control" element={<AppControl />} />
+                  <Route path="/feature-flags" element={<Navigate to="/app-control?tab=flags" replace />} />
+                  <Route path="/audit-log" element={<AuditLogPage />} />
+                  <Route path="/team" element={<TeamRoles />} />
+                  <Route path="/settings" element={<Settings />} />
+                  <Route path="/seo" element={<SeoOverview />} />
+                  <Route path="/seo/meta" element={<PageMetaEditor />} />
+                  <Route path="/seo/technical" element={<TechnicalSeo />} />
+                  <Route path="/seo/redirects" element={<RedirectsPage />} />
+                  <Route path="/security" element={<SecurityCenter />} />
+                  <Route path="/privacy" element={<Privacy />} />
+                  <Route path="/fraud" element={<FraudAbuse />} />
+                  <Route path="/health" element={<PlatformHealth />} />
+                  <Route path="/backups" element={<Backups />} />
+                  <Route path="/notifications" element={<Notifications />} />
+                  <Route path="/email" element={<EmailCenter />} />
+                  <Route path="/community" element={<Community />} />
+                  <Route path="*" element={<ComingSoon />} />
+                </Route>
+              </Routes>
+              </Suspense>
+              </SupportCallProvider>
+            </BrowserRouter>
+            </NotificationsProvider>
+          </RealtimeProvider>
+        </AdminAuthProvider>
+      </OverlayProvider>
+    </ThemeProvider>
+  );
+}

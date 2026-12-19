@@ -1,0 +1,111 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { coalesce } from "../ui/schedule";
+import { io, Socket } from "socket.io-client";
+import { API_URL, getAdminToken } from "../api/client";
+import { adminApi } from "../api/admin";
+import { useAdminAuth } from "./AdminAuthContext";
+
+export type LiveCounts = {
+  onlineUsers: number; onlineDonors: number; openChats: number; unreadChats: number;
+  pendingVerification: number; openFlags: number; missedCalls: number; liveCalls: number; waitingRequests: number; staleRequests: number; newUsersToday: number;
+  maintenanceMode: boolean; at: string;
+};
+
+type Handler = (payload: any) => void;
+
+const Ctx = createContext<{
+  connected: boolean;
+  live: LiveCounts | null;
+  refreshLive: () => void;
+  subscribe: (event: string, handler: Handler) => () => void;
+  emit: (event: string, payload?: any) => void;
+  // Emit with an acknowledgement callback (used by call accept).
+  emitAck: (event: string, payload?: any) => Promise<any>;
+  canTakeCalls: boolean;
+}>({ connected: false, live: null, refreshLive: () => {}, subscribe: () => () => {}, emit: () => {}, emitAck: async () => null, canTakeCalls: false });
+
+export const useRealtime = () => useContext(Ctx);
+
+const POLL_MS = 20000;
+
+export function RealtimeProvider({ children }: { children: React.ReactNode }) {
+  const { admin } = useAdminAuth();
+  const [connected, setConnected] = useState(false);
+  const [live, setLive] = useState<LiveCounts | null>(null);
+  const [canTakeCalls, setCanTakeCalls] = useState(false);
+  const socketRef = useRef<Socket | null>(null);
+  const handlers = useRef<Map<string, Set<Handler>>>(new Map());
+
+  // Every trigger (the 20 s poll, socket events, page actions) funnels through one coalescer: a burst of events
+  // becomes a single request, and never more than one every 2 s per tab. (The server also shares one computed
+  // answer between all admins for a few seconds.)
+  const refreshLive = useMemo(() => coalesce(() => adminApi.live().then((res) => setLive(res.data.live)).catch(() => { /* keep last good value */ }), 2000), []);
+  useEffect(() => () => refreshLive.cancel(), [refreshLive]);
+
+  const subscribe = useCallback((event: string, handler: Handler) => {
+    let set = handlers.current.get(event);
+    if (!set) { set = new Set(); handlers.current.set(event, set); }
+    set.add(handler);
+    return () => { handlers.current.get(event)?.delete(handler); };
+  }, []);
+
+  const emit = useCallback((event: string, payload?: any) => { socketRef.current?.emit(event, payload); }, []);
+  const emitAck = useCallback((event: string, payload?: any) => new Promise<any>((resolve) => {
+    const sock = socketRef.current;
+    if (!sock) { resolve(null); return; }
+    const t = window.setTimeout(() => resolve(null), 8000);
+    sock.emit(event, payload, (res: any) => { window.clearTimeout(t); resolve(res); });
+  }), []);
+
+  // Socket lifecycle: connect once an admin is signed in, authenticate with the admin JWT.
+  useEffect(() => {
+    if (!admin) return;
+    const socket = io(API_URL, { transports: ["websocket", "polling"], reconnection: true, reconnectionDelayMax: 8000 });
+    socketRef.current = socket;
+
+    const join = () => { const t = getAdminToken(); if (t) socket.emit("admin_join", t); };
+    socket.on("connect", join);
+    socket.on("admin_joined", (info: any) => { setConnected(true); setCanTakeCalls(!!info?.canTakeCalls); });
+    socket.on("disconnect", () => setConnected(false));
+    socket.on("connect_error", () => setConnected(false));
+
+    const events = [
+      "support:new_message", "support:read", "support:conversation_updated", "support:note", "support:typing",
+      "chat:flag", "chat:auto_muted", "admin:notification", "admin:data",
+      "support_call:incoming", "support_call:taken", "support_call:updated", "support_call:missed", "support_call:ended", "support_call:offer", "support_call:ice", "support_call:answer",
+    ];
+    events.forEach((ev) => {
+      socket.on(ev, (payload: any) => {
+        handlers.current.get(ev)?.forEach((h) => h(payload));
+        // "typing" events fire per keystroke and never change any counter, so they must not trigger a refresh.
+        if (/typing/i.test(ev)) return;
+        if (ev.startsWith("support") || ev.startsWith("chat:") || ev === "admin:notification" || ev === "admin:data") refreshLive();
+      });
+    });
+
+    return () => {
+      socket.removeAllListeners();
+      socket.disconnect();
+      socketRef.current = null;
+      setConnected(false);
+    };
+  }, [admin, refreshLive]);
+
+  // Counters: poll, and refresh whenever the tab becomes visible again.
+  useEffect(() => {
+    if (!admin) return;
+    refreshLive();
+    const id = window.setInterval(() => { if (document.visibilityState === "visible") refreshLive(); }, POLL_MS);
+    const onVis = () => { if (document.visibilityState === "visible") refreshLive(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { window.clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
+  }, [admin, refreshLive]);
+
+  // Unread support chats in the browser tab title.
+  useEffect(() => {
+    const base = "Blood Donation · Admin";
+    document.title = live && live.unreadChats > 0 ? `(${live.unreadChats}) ${base}` : base;
+  }, [live?.unreadChats]);
+
+  return <Ctx.Provider value={{ connected, live, refreshLive, subscribe, emit, emitAck, canTakeCalls }}>{children}</Ctx.Provider>;
+}
