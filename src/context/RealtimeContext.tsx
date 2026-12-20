@@ -60,14 +60,33 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   // Socket lifecycle: connect once an admin is signed in, authenticate with the admin JWT.
   useEffect(() => {
     if (!admin) return;
-    const socket = io(API_URL, { transports: ["websocket", "polling"], reconnection: true, reconnectionDelayMax: 8000 });
+    // The server rejects any live connection that does not authenticate in the
+    // handshake. The admin JWT is read on every (re)connect, so a re-login is
+    // picked up without reloading the page.
+    const socket = io(API_URL, {
+      transports: ["websocket", "polling"],
+      reconnection: true,
+      reconnectionDelayMax: 8000,
+      auth: (cb: (data: object) => void) => cb({ adminToken: getAdminToken() || "" }),
+    });
     socketRef.current = socket;
 
     const join = () => { const t = getAdminToken(); if (t) socket.emit("admin_join", t); };
     socket.on("connect", join);
     socket.on("admin_joined", (info: any) => { setConnected(true); setCanTakeCalls(!!info?.canTakeCalls); });
     socket.on("disconnect", () => setConnected(false));
-    socket.on("connect_error", () => setConnected(false));
+    // A handshake the server refused is not retried automatically by
+    // socket.io. Retry after a pause only if we still hold a token (a dead
+    // session is handled by the REST client, which signs the admin out).
+    let retryTimer: number | undefined;
+    socket.on("connect_error", () => {
+      setConnected(false);
+      if (socket.active) return; // transport error: socket.io is already retrying
+      window.clearTimeout(retryTimer);
+      retryTimer = window.setTimeout(() => { if (getAdminToken() && !socket.connected) socket.connect(); }, 10000);
+    });
+    // The server ends the socket when the admin token expires: reconnect with the current token.
+    socket.on("session_expired", () => { window.setTimeout(() => { if (getAdminToken()) socket.connect(); }, 1000); });
 
     const events = [
       "support:new_message", "support:read", "support:conversation_updated", "support:note", "support:typing",
@@ -84,6 +103,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     });
 
     return () => {
+      window.clearTimeout(retryTimer);
       socket.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;
