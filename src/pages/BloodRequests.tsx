@@ -17,7 +17,7 @@ const TABS: { key: Tab; label: string; hint: string }[] = [
   { key: "live", label: "Live", hint: "Pending or accepted — still waiting for a donation." },
   { key: "critical", label: "Critical", hint: "Urgent requests that need attention first." },
   { key: "fulfilled_today", label: "Fulfilled today", hint: "Completed since midnight." },
-  { key: "expired", label: "Expired", hint: "Auto-deleted shortly after expiry (a TTL index), so this is only a brief window — not a full archive." },
+  { key: "expired", label: "Expired", hint: "Requests that got no answer in time. They are kept in history." },
 ];
 
 export default function BloodRequests() {

@@ -8,6 +8,9 @@ import { Modal, useConfirm, useToast } from "../ui/overlays";
 import Icon from "../ui/Icon";
 import { errMsg, timeAgo } from "../ui/format";
 
+// Same rule as the server (PlatformSettings.minRequestActionVersion).
+const REQUEST_VERSION_RE = /^$|^\d{1,4}(\.\d{1,4}){0,3}$/;
+
 type Flag = { _id: string; key: string; label: string; status: "ga" | "beta" | "internal" | "off"; rolloutPercent: number; updatedAt?: string };
 
 // What each built-in switch does in the mobile app.
@@ -131,9 +134,10 @@ function Config({ canEdit }: { canEdit: boolean }) {
     if (turningOn && !(await confirm({ title: "Pause the app for everyone?", message: "While maintenance mode is on, every request from the app is refused with your message. The admin dashboard keeps working. Turn it off here to resume.", confirmLabel: "Turn maintenance ON", danger: true }))) return;
     setSaving(true);
     try {
-      const keys = ["maintenanceMode", "maintenanceMessage", "minAppVersion", "latestAppVersion", "forceUpdate", "appStoreUrl", "playStoreUrl", "supportEmail", "supportPhone", "supportHours", "emergencyHelpline", "supportChatEnabled", "supportCallsEnabled"];
+      const keys = ["maintenanceMode", "maintenanceMessage", "minAppVersion", "latestAppVersion", "forceUpdate", "minRequestActionVersion", "appStoreUrl", "playStoreUrl", "supportEmail", "supportPhone", "supportHours", "emergencyHelpline", "supportChatEnabled", "supportCallsEnabled"];
       const patch: Record<string, any> = {};
       keys.forEach((k) => { patch[k] = s[k]; });
+      if (!REQUEST_VERSION_RE.test(patch.minRequestActionVersion || "")) { toast.error("Minimum version for blood request actions must look like 1.4.0, or be empty."); return; }
       await adminApi.updateSettings(patch);
       toast.success("Saved"); load.reload(); refreshLive();
     } catch (e) { toast.error(errMsg(e)); } finally { setSaving(false); }
@@ -160,6 +164,15 @@ function Config({ canEdit }: { canEdit: boolean }) {
           <Field label="Google Play link"><input className="input" disabled={!canEdit} value={s.playStoreUrl || ""} onChange={(e) => set({ playStoreUrl: e.target.value })} /></Field>
         </div>
         <div className="row" style={{ marginTop: 12 }}><Switch checked={!!s.forceUpdate} onChange={(v) => set({ forceUpdate: v })} disabled={!canEdit} label="Force update" /><span>Block older versions until they update</span></div>
+        <div style={{ marginTop: 14 }}>
+          <Field label="Minimum version for blood request actions">
+            <input className="input" disabled={!canEdit} value={s.minRequestActionVersion || ""} placeholder="Off (leave empty)" onChange={(e) => set({ minRequestActionVersion: e.target.value.trim() })} />
+          </Field>
+          {!REQUEST_VERSION_RE.test(s.minRequestActionVersion || "") && <div style={{ color: "var(--crimson)", fontSize: 12, marginTop: 4 }}>Use numbers separated by dots, for example 1.4.0, or leave it empty.</div>}
+          <p className="muted" style={{ margin: "6px 0 0", fontSize: 12 }}>
+            Enforced by the server on Android and iOS. Builds older than this cannot send, accept, cancel, hide or update blood requests and are asked to update using the store links above. Viewing requests still works. App builds released before this setting existed do not report their version, so any value here also blocks them. Leave empty to turn it off.
+          </p>
+        </div>
       </div>
 
       <div className="card">
