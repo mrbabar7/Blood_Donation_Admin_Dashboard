@@ -39,6 +39,8 @@ export const DonorDetail = page([], () => import("./pages/DonorDetail"));
 export const BloodRequests = page(["/requests"], () => import("./pages/BloodRequests"));
 export const RequestDetail = page([], () => import("./pages/RequestDetail"));
 export const LifecycleRequestDetail = page([], () => import("./pages/LifecycleRequestDetail"));
+export const LifecycleCases = page(["/cases"], () => import("./pages/LifecycleCases"));
+export const LifecycleCaseDetail = page([], () => import("./pages/LifecycleCaseDetail"));
 export const VerificationQueue = page(["/verification"], () => import("./pages/VerificationQueue"));
 export const RegionsCities = page(["/regions"], () => import("./pages/RegionsCities"));
 export const DirectoryManagement = page([], () => import("./pages/DirectoryManagement"));

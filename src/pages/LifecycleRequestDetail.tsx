@@ -11,6 +11,7 @@ import { pktDeadline, V2StatusBadge, type V2Row } from "../components/LifecycleR
 type TimelineItem = { at: string; pkt: { pktDate: string; pktTime: string } | null; type: string; text: string; actorRole: string; finalName: string | null };
 type Detail = {
   request: V2Row;
+  case: { id: string; status: string } | null;
   parent: { id: string; method: string; bloodGroup: string; notes: string; createdAt: string } | null;
   units: { id: string; index: number; state: string; committedCardId: string | null; attempts: number; filledAt: string | null }[];
   cards: (V2Row & { timeline: TimelineItem[] })[];
@@ -26,7 +27,7 @@ export default function LifecycleRequestDetail() {
   useLiveRefresh("requests", detail.reload);
   if (detail.loading && !detail.data) return <PageLoading />;
   if (detail.error || !detail.data) return <Empty icon="alert" title="Couldn't load this request" hint={detail.error} action={<button className="btn btn-outline" onClick={detail.reload}>Try again</button>} />;
-  const { request: r, parent, units, cards, timeline } = detail.data;
+  const { request: r, parent, units, cards, timeline, case: adminCase } = detail.data;
 
   return (
     <div>
@@ -43,6 +44,7 @@ export default function LifecycleRequestDetail() {
         <div><div className="muted" style={{ fontSize: 12 }}>Donor</div><div style={{ fontWeight: 600 }}>{r.donor.name || "—"}</div></div>
         <div><div className="muted" style={{ fontSize: 12 }}>Deadline</div><div className="num">{pktDeadline(r)}</div></div>
         {r.needsAttentionAt && <div><div className="muted" style={{ fontSize: 12 }}>Needs Attention since</div><div>{new Date(r.needsAttentionAt).toLocaleString()}</div></div>}
+        {adminCase && <div><Link className="btn btn-outline btn-sm" to={`/cases/${adminCase.id}`}>{adminCase.status === "open" ? "Open the Admin case" : "View the Admin case"}</Link></div>}
         {r.final && <div><div className="muted" style={{ fontSize: 12 }}>Ended</div><div>{r.final.at ? new Date(r.final.at).toLocaleString() : "—"}{r.final.by ? ` · by ${r.final.by}` : ""}</div></div>}
       </div>
 
