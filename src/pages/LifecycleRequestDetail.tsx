@@ -12,10 +12,38 @@ type TimelineItem = { at: string; pkt: { pktDate: string; pktTime: string } | nu
 type Detail = {
   request: V2Row;
   case: { id: string; status: string } | null;
-  parent: { id: string; method: string; bloodGroup: string; notes: string; createdAt: string } | null;
-  units: { id: string; index: number; state: string; committedCardId: string | null; attempts: number; filledAt: string | null }[];
+  parent: { id: string; method: string; bloodGroup: string; notes: string; createdAt: string; unitsTotal?: number } | null;
+  /** Streak only: the Parent Campaign (status, shared deadline, its own timeline). */
+  campaign?: Campaign | null;
+  units: { id: string; index: number; state: string; committedCardId: string | null; attempts: number; filledAt: string | null; removedAt?: string | null; offerUntil?: string | null }[];
   cards: (V2Row & { timeline: TimelineItem[] })[];
   timeline: TimelineItem[];
+};
+
+type Campaign = {
+  status: string;
+  cd: string | null;
+  unlimited: boolean;
+  decisionDueAt: string | null;
+  endedAt: string | null;
+  endedBy: string | null;
+  finalAt: string | null;
+  completedUnits: number;
+  timeline: TimelineItem[];
+};
+
+const CAMPAIGN_STATUS: Record<string, string> = {
+  active: "Campaign Active",
+  awaiting_decision: "Campaign Awaiting Seeker Decision",
+  closing: "Campaign Closing",
+  fulfilled: "Campaign Fulfilled",
+  partially_fulfilled: "Campaign Partially Fulfilled",
+  not_fulfilled: "Campaign Not Fulfilled",
+};
+const pkt = (iso: string | null) => {
+  if (!iso) return "—";
+  const d = new Date(Date.parse(iso) + 5 * 3600 * 1000);
+  return `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 16)} PKT`;
 };
 
 const when = (t: TimelineItem) => (t.pkt ? `${t.pkt.pktDate} ${t.pkt.pktTime} PKT` : new Date(t.at).toLocaleString());
@@ -27,7 +55,8 @@ export default function LifecycleRequestDetail() {
   useLiveRefresh("requests", detail.reload);
   if (detail.loading && !detail.data) return <PageLoading />;
   if (detail.error || !detail.data) return <Empty icon="alert" title="Couldn't load this request" hint={detail.error} action={<button className="btn btn-outline" onClick={detail.reload}>Try again</button>} />;
-  const { request: r, parent, units, cards, timeline, case: adminCase } = detail.data;
+  const { request: r, parent, units, cards, timeline, case: adminCase, campaign } = detail.data;
+  const live = units.filter((u) => !u.removedAt && u.state !== "removed");
 
   return (
     <div>
@@ -68,10 +97,33 @@ export default function LifecycleRequestDetail() {
               <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px 12px", margin: "12px 0 0", fontSize: 13 }}>
                 <dt className="muted">Method</dt><dd style={{ margin: 0, textTransform: "capitalize" }}>{parent.method}</dd>
                 <dt className="muted">Notes</dt><dd style={{ margin: 0 }}>{parent.notes || <span className="faint">—</span>}</dd>
-                <dt className="muted">Units</dt><dd style={{ margin: 0 }}>{units.map((u) => `Unit ${u.index + 1}: ${u.state.replace(/_/g, " ")} (${u.attempts} donor${u.attempts === 1 ? "" : "s"} tried)`).join(" · ") || "—"}</dd>
+                <dt className="muted">Units</dt><dd style={{ margin: 0 }}>{live.map((u, i) => `Unit ${i + 1}: ${u.state.replace(/_/g, " ")} (${u.attempts} donor${u.attempts === 1 ? "" : "s"} tried)`).join(" · ") || "—"}</dd>
+                {units.length > live.length ? <><dt className="muted">Removed</dt><dd style={{ margin: 0 }}>{units.length - live.length} Unit{units.length - live.length === 1 ? "" : "s"} removed by Adjust Units</dd></> : null}
               </dl>
             ) : <div className="muted" style={{ fontSize: 13, marginTop: 10 }}>No parent request found.</div>}
           </div>
+
+          {campaign ? (
+            <div className="card" data-testid="v2-campaign">
+              <strong>Streak campaign</strong>
+              <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px 12px", margin: "12px 0 0", fontSize: 13 }}>
+                <dt className="muted">Status</dt><dd style={{ margin: 0, fontWeight: 600 }}>{CAMPAIGN_STATUS[campaign.status] ?? campaign.status}</dd>
+                <dt className="muted">Progress</dt><dd style={{ margin: 0 }}>{campaign.completedUnits} of {live.length} Units completed</dd>
+                <dt className="muted">Deadline</dt><dd style={{ margin: 0 }} className="num">{campaign.unlimited ? "Unlimited (check-in every 72h)" : pkt(campaign.cd)}</dd>
+                {campaign.decisionDueAt ? <><dt className="muted">Decision due</dt><dd style={{ margin: 0 }} className="num">{pkt(campaign.decisionDueAt)}</dd></> : null}
+                {campaign.endedAt ? <><dt className="muted">Ended</dt><dd style={{ margin: 0 }}>{pkt(campaign.endedAt)}{campaign.endedBy ? ` · ${campaign.endedBy.replace(/_/g, " ")}` : ""}</dd></> : null}
+                {campaign.finalAt ? <><dt className="muted">Final</dt><dd style={{ margin: 0 }}>{pkt(campaign.finalAt)}</dd></> : null}
+              </dl>
+              <div style={{ marginTop: 12 }}>
+                {campaign.timeline.length === 0 ? <div className="muted" style={{ fontSize: 13 }}>No campaign events.</div> : campaign.timeline.map((t, i) => (
+                  <div key={i} style={{ padding: "6px 0", borderBottom: i < campaign.timeline.length - 1 ? "1px solid var(--border)" : "none" }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 600 }}>{t.text}</div>
+                    <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>{when(t)} · {t.actorRole}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           <div className="card">
             <strong>Cards on this request</strong>
