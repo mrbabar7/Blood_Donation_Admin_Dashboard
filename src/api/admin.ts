@@ -25,6 +25,11 @@ export const adminApi = {
     apiClient.get("/admin/requests", { params }),
   getRequest: (id: string) => apiClient.get(`/admin/requests/${id}`),
   rebroadcastRequest: (id: string) => apiClient.post(`/admin/requests/${id}/rebroadcast`),
+  // New Request Lifecycle monitoring (read-only, Phase 1 Step 9)
+  listV2Requests: (params: { filter?: string; method?: string; page?: number; limit?: number }) =>
+    apiClient.get("/admin/v2/requests", { params }),
+  getV2Request: (id: string) => apiClient.get(`/admin/v2/requests/${id}`),
+  v2Counters: () => apiClient.get("/admin/v2/counters"),
 
   verificationQueue: () => apiClient.get("/admin/verification-queue"),
   approveVerification: (type: string, id: string) => apiClient.post(`/admin/verification-queue/${type}/${id}/approve`),
