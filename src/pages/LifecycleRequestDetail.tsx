@@ -15,6 +15,8 @@ type Detail = {
   parent: { id: string; method: string; bloodGroup: string; notes: string; createdAt: string; unitsTotal?: number } | null;
   /** Streak only: the Parent Campaign (status, shared deadline, its own timeline). */
   campaign?: Campaign | null;
+  /** Appointment only: the date and its fixed PKT times (FD 10). */
+  appointment?: { date: string; cutoff: string; chooseOpensAt: string; dateEnd: string; multiUnit: boolean } | null;
   units: { id: string; index: number; state: string; committedCardId: string | null; attempts: number; filledAt: string | null; removedAt?: string | null; offerUntil?: string | null }[];
   cards: (V2Row & { timeline: TimelineItem[] })[];
   timeline: TimelineItem[];
@@ -55,7 +57,7 @@ export default function LifecycleRequestDetail() {
   useLiveRefresh("requests", detail.reload);
   if (detail.loading && !detail.data) return <PageLoading />;
   if (detail.error || !detail.data) return <Empty icon="alert" title="Couldn't load this request" hint={detail.error} action={<button className="btn btn-outline" onClick={detail.reload}>Try again</button>} />;
-  const { request: r, parent, units, cards, timeline, case: adminCase, campaign } = detail.data;
+  const { request: r, parent, units, cards, timeline, case: adminCase, campaign, appointment } = detail.data;
   const live = units.filter((u) => !u.removedAt && u.state !== "removed");
 
   return (
@@ -102,6 +104,19 @@ export default function LifecycleRequestDetail() {
               </dl>
             ) : <div className="muted" style={{ fontSize: 13, marginTop: 10 }}>No parent request found.</div>}
           </div>
+
+          {appointment ? (
+            <div className="card" data-testid="v2-appointment">
+              <strong>Appointment</strong>
+              <dl style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "6px 12px", margin: "12px 0 0", fontSize: 13 }}>
+                <dt className="muted">Date</dt><dd style={{ margin: 0, fontWeight: 600 }}>{appointment.date}</dd>
+                <dt className="muted">Units</dt><dd style={{ margin: 0 }}>{appointment.multiUnit ? `${live.length} (one donor per unit at a time)` : "1 (several candidates allowed)"}</dd>
+                <dt className="muted">Choose opens</dt><dd style={{ margin: 0 }} className="num">{pkt(appointment.chooseOpensAt)}</dd>
+                <dt className="muted">Cutoff</dt><dd style={{ margin: 0 }} className="num">{pkt(appointment.cutoff)}</dd>
+                <dt className="muted">Date ends</dt><dd style={{ margin: 0 }} className="num">{pkt(appointment.dateEnd)}</dd>
+              </dl>
+            </div>
+          ) : null}
 
           {campaign ? (
             <div className="card" data-testid="v2-campaign">
