@@ -475,7 +475,7 @@ function ScheduleModal({ open, config, busy, onClose, onSubmit, authority }: {
   const [when, setWhen] = useState("");
   const [method, setMethod] = useState("google_meet");
   const [link, setLink] = useState("");
-  const [instructions, setInstructions] = useState(`Please join from the ${authority === "PES" ? "station" : "branch"} with your original CNIC and ${authority === "PES" ? "Rescue 1122 registration" : "PBTA licence"}.`);
+  const [instructions, setInstructions] = useState(`Please join from the ${authority === "PES" ? "station" : authority === "PHC" ? "hospital" : "branch"} with your original CNIC and ${authority === "PES" ? "Rescue 1122 registration" : authority === "PHC" ? "PHC licence" : "PBTA licence"}.`);
   useEffect(() => { if (open) { setWhen(""); setLink(""); } }, [open]);
   const ready = !!when && (method === "whatsapp_video" || /^https:\/\//.test(link));
   return (

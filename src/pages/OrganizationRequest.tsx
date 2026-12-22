@@ -37,6 +37,10 @@ const FILE_LABEL: Record<string, string> = {
 const PES_METHODS = [
   { key: "pes_phone", label: "Phone call to Rescue 1122" }, { key: "pes_letter", label: "Letter from Rescue 1122" }, { key: "pes_office_visit", label: "Rescue 1122 office visit" },
 ];
+const PHC_METHODS = [
+  { key: "phc_portal", label: "PHC online licence check" }, { key: "phc_phone", label: "Phone call to PHC" },
+  { key: "phc_letter", label: "Letter from PHC" }, { key: "phc_office_visit", label: "PHC office visit" },
+];
 const METHODS = [
   { key: "pbta_website", label: "PBTA website" }, { key: "pbta_phone", label: "Phone call to PBTA" },
   { key: "pbta_letter", label: "Letter from PBTA" }, { key: "pbta_office_visit", label: "PBTA office visit" },
@@ -267,12 +271,12 @@ function ApproveModal({ open, req, busy, onClose, onSubmit }: { open: boolean; r
       {renewal ? (
         <div style={{ display: "grid", gap: 12 }}>
           <Field label="How was the renewed licence confirmed?">
-            <select className="select" value={method} onChange={(e) => setMethod(e.target.value)}><option value="">Choose</option>{(req.organization?.type === "ambulance" ? PES_METHODS : METHODS).map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</select>
+            <select className="select" value={method} onChange={(e) => setMethod(e.target.value)}><option value="">Choose</option>{(req.organization?.type === "ambulance" ? PES_METHODS : req.organization?.type === "hospital" ? PHC_METHODS : METHODS).map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</select>
           </Field>
           <Field label="Reference (optional)"><input className="input" maxLength={120} value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
           <label className="row" style={{ gap: 8, fontSize: 13.5 }}><input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} />The uploaded copy matches the number and dates</label>
           {branch && <label className="row" style={{ gap: 8, fontSize: 13.5 }}><input type="checkbox" checked={located} onChange={(e) => setLocated(e.target.checked)} />The address and map pin match the licensed premises</label>}
-          <div className="faint" style={{ fontSize: 12 }}>{branch ? "The branch becomes active and gets its own public listing." : `${req.organization?.type === "ambulance" ? "An ambulance service" : "A blood bank"} suspended only because its licence expired becomes active again.`}</div>
+          <div className="faint" style={{ fontSize: 12 }}>{branch ? "The branch becomes active and gets its own public listing." : `${req.organization?.type === "ambulance" ? "An ambulance service" : req.organization?.type === "hospital" ? "A hospital" : "A blood bank"} suspended only because its licence expired becomes active again.`}</div>
         </div>
       ) : (
         <div style={{ display: "grid", gap: 12 }}>

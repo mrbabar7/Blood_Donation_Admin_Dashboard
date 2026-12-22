@@ -46,6 +46,8 @@ export const BloodBankOversight = page(["/blood-banks"], () => import("./pages/B
 export const BloodBankOversightDetail = page([], () => import("./pages/BloodBankOversightDetail"));
 export const AmbulanceOversight = page(["/ambulance-services"], () => import("./pages/AmbulanceOversight"));
 export const AmbulanceOversightDetail = page([], () => import("./pages/AmbulanceOversightDetail"));
+export const HospitalOversight = page(["/hospital-services"], () => import("./pages/HospitalOversight"));
+export const HospitalOversightDetail = page([], () => import("./pages/HospitalOversightDetail"));
 export const OrganizationApplication = page([], () => import("./pages/OrganizationApplication"));
 export const RegionsCities = page(["/regions"], () => import("./pages/RegionsCities"));
 export const DirectoryManagement = page([], () => import("./pages/DirectoryManagement"));

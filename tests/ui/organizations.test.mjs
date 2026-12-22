@@ -299,3 +299,50 @@ test("ambulance services: flags, vehicle check needs a Rescue 1122 method, detai
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("hospitals: flags, patient requests without patient details, detail shows departments and beds", async () => {
+  const requests = { requests: 8, accepted: 5, completed: 3, declined: 1, unanswered: 2, cancelled: 0, open: 2, waiting: 1, medianAnswerMinutes: 45 };
+  const careRow = {
+    id: "c1", organizationId: "o3", hospitalName: "City Care Hospital", branch: "Main", departmentName: "Intensive care", serviceName: "ICU bed", mode: "bed",
+    status: "expired", declineReason: "", cancelledBy: "", createdAt: "2026-12-22T08:00:00Z", respondedAt: null, endedAt: null, answerMinutes: null,
+  };
+  const { page, errors } = await open("/hospital-services", {
+    routes: {
+      "GET /admin/hospital-oversight/requests": () => ({ success: true, items: [careRow], hasMore: false }),
+      "GET /admin/hospital-oversight/o3": () => ({
+        success: true,
+        organization: { id: "o3", applicationId: "a3", name: "City Care Hospital", legalName: "City Care Hospital (Pvt) Ltd", registrationNumber: "HC-1", province: "Punjab", status: "verified", verifiedAt: "2026-12-01T00:00:00Z", suspension: null },
+        flags: [{ code: "BEDS_OUT_OF_DATE", severity: "info", data: { count: 1 } }],
+        branches: [{
+          id: "b1", name: "Main", city: "Lahore", phone: "042", isMain: true, status: "active", licence: { number: "PHC/R/123", expiryDate: "2027-05-01", daysLeft: 130 }, listed: true,
+          departments: [{ id: "d1", name: "Radiology", phone: "", hours: "", services: [{ id: "s1", name: "MRI", mode: "appointment", accepting: true, availability: "limited", needsReferral: true, feeMin: 12000, feeMax: 18000 }] }],
+          beds: { beds: [{ kind: "icu", label: "ICU", total: 10, free: 2 }], reportedAt: "2026-12-21T08:00:00Z", stale: true, updatedByName: "Hina" },
+        }],
+        team: [{ name: "Hina", role: "reception", since: "2026-12-02T00:00:00Z" }],
+        care: { departments: 1, services: 1, accepting: 1, bedsFree: 2, bedsTotal: 10, bedsNotReported: 0, bedsStale: 1 },
+        requests30d: requests,
+        recentRequests: [careRow],
+        organizationRequests: [], activity: [],
+      }),
+      "GET /admin/hospital-oversight": () => ({
+        success: true, total: 1, page: 1, limit: 50, totals: { organizations: 1, suspended: 0, needsAttention: 1, waitingRequests: 1, bedsFree: 2 },
+        items: [{ id: "o3", applicationId: "a3", name: "City Care Hospital", legalName: "City Care Hospital (Pvt) Ltd", province: "Punjab", status: "verified", verifiedAt: "2026-12-01T00:00:00Z",
+          branches: 1, listed: 1, team: 4, licenceDaysLeft: 130, departments: 1, services: 1, accepting: 1, bedsFree: 2, bedsTotal: 10, requests,
+          flags: [{ code: "LICENCE_EXPIRING", severity: "warning", data: { days: 20 } }, { code: "BEDS_OUT_OF_DATE", severity: "info", data: { count: 1 } }] }],
+      }),
+    },
+  });
+  await page.locator(".badge", { hasText: "PHC licence expires in 20 days" }).waitFor();
+  await page.locator(".badge", { hasText: "Bed counts out of date at 1 branch" }).waitFor();
+  await page.goto(`${base}/hospital-services?tab=requests`);
+  await page.getByText("ICU bed").first().waitFor();
+  await page.getByText("Patients' names, phone numbers and notes stay with the hospital's staff.").waitFor();
+  await page.goto(`${base}/hospital-services/o3`);
+  await page.getByText("PHC licence PHC/R/123").waitFor();
+  await page.getByText("ICU: 2/10 free").waitFor();
+  await page.getByText("Rs 12000–18000").waitFor();
+  await page.getByText("Needs a referral").waitFor();
+  assert.ok(await page.getByRole("link", { name: "Application, suspend or reinstate" }).isVisible());
+  assert.deepEqual(errors, []);
+  await page.close();
+});

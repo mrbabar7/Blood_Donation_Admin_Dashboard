@@ -67,7 +67,7 @@ export default function OrganizationApplications() {
     <div>
       <PageHeader
         title="Organization applications"
-        subtitle="Blood banks and ambulance services. Check each application, hold the video verification call, then approve, reject or ask for corrections. Only verified organizations go live."
+        subtitle="Blood banks, ambulance services and hospitals. Check each application, hold the video verification call, then approve, reject or ask for corrections. Only verified organizations go live."
       />
       <Tabs<Tab>
         value={tab}
@@ -80,6 +80,7 @@ export default function OrganizationApplications() {
           <option value="">All types</option>
           <option value="bloodbank">Blood banks</option>
           <option value="ambulance">Ambulance services</option>
+          <option value="hospital">Hospitals</option>
         </select>
       </div>
 

@@ -59,6 +59,10 @@ export const adminApi = {
   ambulanceVehicles: (params: { status?: string }) => apiClient.get("/admin/ambulance-oversight/vehicles", { params }),
   verifyAmbulanceVehicle: (vehicleId: string, body: { result: "verified" | "rejected"; method?: string; note?: string; revision?: number }) =>
     apiClient.post(`/admin/ambulance-oversight/vehicles/${vehicleId}/verify`, body),
+  // Oversight of verified hospitals and patient requests across them (no patient details).
+  hospitalOversight: (params: { status?: string; q?: string; flag?: string; page?: number }) => apiClient.get("/admin/hospital-oversight", { params }),
+  hospitalOversightDetail: (orgId: string) => apiClient.get(`/admin/hospital-oversight/${orgId}`),
+  hospitalRequests: (params: { status?: string; orgId?: string; before?: string; limit?: number }) => apiClient.get("/admin/hospital-oversight/requests", { params }),
   approveVerification: (type: string, id: string) => apiClient.post(`/admin/verification-queue/${type}/${id}/approve`),
   rejectVerification: (type: string, id: string, reason?: string) =>
     apiClient.post(`/admin/verification-queue/${type}/${id}/reject`, { reason }),
