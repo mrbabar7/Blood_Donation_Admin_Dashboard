@@ -40,6 +40,8 @@ export const BloodRequests = page(["/requests"], () => import("./pages/BloodRequ
 export const RequestDetail = page([], () => import("./pages/RequestDetail"));
 export const VerificationQueue = page(["/verification"], () => import("./pages/VerificationQueue"));
 export const OrganizationApplications = page(["/organization-applications"], () => import("./pages/OrganizationApplications"));
+export const OrganizationRequests = page(["/organization-requests"], () => import("./pages/OrganizationRequests"));
+export const OrganizationRequest = page([], () => import("./pages/OrganizationRequest"));
 export const OrganizationApplication = page([], () => import("./pages/OrganizationApplication"));
 export const RegionsCities = page(["/regions"], () => import("./pages/RegionsCities"));
 export const DirectoryManagement = page([], () => import("./pages/DirectoryManagement"));

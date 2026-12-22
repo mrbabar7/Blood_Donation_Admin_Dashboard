@@ -26,11 +26,14 @@ type App = {
   representative: { fullName: string; designation: string; cnic: string; isOwner: boolean | null };
   licence: { number: string; issueDate: string; expiryDate: string; expired: boolean; authority: { code: string; name: string } | null };
   documents: Doc[];
-  reviewFlags: { code: string; detail: string; related: { branchName: string; address: string; organizationName: string; status: string } | null }[];
+  reviewFlags: { code: string; detail: string; related: { branchName: string; address: string; organizationName: string; status: string } | null; listing: Listing | null }[];
+  legacyListing: Listing | null;
+  twoPersonApproval: boolean;
   review: {
     assignedTo: string | null; assignedName: string; checks: Record<string, Check>; video: Video;
     corrections: { section: string; field: string; reason: string }[]; correctionMessage: string;
     rejection: { reasons: string[]; note: string }; decidedAt: string | null; decidedByName: string;
+    approval?: { requestedBy: string | null; requestedByName: string; requestedAt: string | null };
   };
   requiredChecks: string[];
   approvalBlockers: { code: string; message: string; check?: string }[];
@@ -38,6 +41,7 @@ type App = {
   history: { type: string; actorType: string; at: string; data: Record<string, any> }[];
   submittedAt: string; resubmittedAt: string | null;
 };
+type Listing = { id: string; name: string; address: string; phone: string; createdAt: string; ownListing: boolean; linked: boolean };
 type Config = {
   checks: { key: string; label: string; help: string; needsMethod: boolean }[];
   pbtaMethods: { key: string; label: string }[];
@@ -68,6 +72,9 @@ const EVENT_LABEL: Record<string, string> = {
   approved: "Approved", rejected: "Rejected", suspended: "Suspended", reinstated: "Reinstated", withdrawn: "Withdrawn by the applicant",
   document_viewed: "Document opened", document_uploaded: "Document uploaded", document_replaced: "Document replaced",
   document_removed: "Document removed", section_saved: "Details saved", licence_expiry_warning: "Licence expiry warning sent",
+  approval_proposed: "Approval proposed", approval_withdrawn: "Approval proposal withdrawn", legacy_listing_linked: "Old listing linked",
+  legacy_listing_unlinked: "Old listing unlinked", licence_renewed: "Licence renewed", reinstated_after_renewal: "Reinstated after licence renewal",
+  ownership_transferred: "Ownership transferred",
 };
 const clockText = (m?: number | null) => (m == null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
 const kb = (b: number) => (b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`);
@@ -101,7 +108,7 @@ export default function OrganizationApplication() {
   useLiveRefresh("verification", load.reload);
   const [app, setApp] = useState<App | null>(null);
   const [busy, setBusy] = useState("");
-  const [modal, setModal] = useState<"" | "corrections" | "reject" | "schedule" | "outcome">("");
+  const [modal, setModal] = useState<"" | "corrections" | "reject" | "schedule" | "outcome" | "transfer">("");
   useEffect(() => { if (load.data) setApp(load.data); }, [load.data]);
 
   if (load.loading && !app) return <div className="card"><SkeletonRows rows={6} cols={2} /></div>;
@@ -143,6 +150,9 @@ export default function OrganizationApplication() {
   const current = app.documents.filter((d) => d.status === "current");
   const earlier = app.documents.filter((d) => d.status !== "current");
   const video = app.review.video;
+  const approval = app.review.approval && app.review.approval.requestedBy ? app.review.approval : null;
+  const proposedByMe = !!approval && String(approval.requestedBy) === String(admin?.id);
+  const ownerLeft = suspended && org?.suspension.code === "owner_left";
 
   return (
     <div>
@@ -162,6 +172,22 @@ export default function OrganizationApplication() {
         }
       />
 
+      {app.status === "in_review" && approval && (
+        <div className="card" style={{ marginBottom: 14, borderColor: "var(--indigo, #4f46e5)" }}>
+          <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}><Icon name="shield" size={16} />
+            <div style={{ fontSize: 13.5, flex: 1 }}><strong>Approval proposed by {approval.requestedByName}</strong> {fmtDate(approval.requestedAt, true)}. A different admin must confirm it. Any change to the review withdraws the proposal.</div>
+            {!proposedByMe && (
+              <button className="btn btn-primary btn-sm" disabled={!!busy || app.approvalBlockers.length > 0}
+                onClick={async () => { if (await confirm({ title: `Confirm approval of ${name}?`, message: `${approval.requestedByName} checked this application. Confirming makes it a verified blood bank and notifies the owner.`, confirmLabel: "Confirm approval" })) act("approve/confirm", {}, "Approved"); }}>
+                <Icon name="check" size={14} />Confirm approval
+              </button>
+            )}
+            {(proposedByMe || admin?.role === "platform_admin") && (
+              <button className="btn btn-outline btn-sm" disabled={!!busy} onClick={() => act("approve/cancel", {}, "Proposal withdrawn")}>Withdraw proposal</button>
+            )}
+          </div>
+        </div>
+      )}
       {app.status === "in_review" && mine && app.approvalBlockers.length > 0 && (
         <div className="card" style={{ marginBottom: 14, borderColor: "var(--border)" }}>
           <div className="row" style={{ gap: 8, alignItems: "flex-start" }}><Icon name="info" size={16} />
@@ -185,13 +211,15 @@ export default function OrganizationApplication() {
       {app.status === "approved" && org && (
         <Section
           title={suspended ? "Suspended" : "Verified blood bank"}
-          actions={suspended
-            ? <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={async () => { if (await confirm({ title: `Reinstate ${name}?`, message: "It becomes verified again. The licence must still be valid.", confirmLabel: "Reinstate" })) act("reinstate", {}, "Reinstated"); }}>Reinstate</button>
+          actions={ownerLeft
+            ? <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => setModal("transfer")}>Start ownership transfer</button>
+            : suspended
+            ? <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={async () => { if (await confirm({ title: `Reinstate ${name}?`, message: "It becomes verified again. The licence must still be valid, and a different admin from the one who suspended it must do this.", confirmLabel: "Reinstate" })) act("reinstate", {}, "Reinstated"); }}>Reinstate</button>
             : <button className="btn btn-danger btn-sm" disabled={!!busy} onClick={async () => { const reason = await prompt({ title: `Suspend ${name}?`, message: "It stops being active right away and the owner is notified.", confirmLabel: "Suspend", danger: true, askReason: true, reasonLabel: "Reason (shown to the owner)" }); if (reason) act("suspend", { reason }, "Suspended"); }}>Suspend</button>}
         >
           <div style={{ fontSize: 13.5 }}>
             {suspended
-              ? <>Suspended {fmtDate(org.suspension.at, true)}{org.suspension.code === "licence_expired" ? " automatically because the licence expired" : ""}: {org.suspension.reason}</>
+              ? <>Suspended {fmtDate(org.suspension.at, true)}{org.suspension.code === "licence_expired" ? " automatically because the licence expired (it lifts when a licence renewal is approved)" : org.suspension.code === "owner_left" ? " because the owner's account is no longer active" : ""}: {org.suspension.reason}</>
               : <>Approved by {app.review.decidedByName} on {fmtDate(app.review.decidedAt, true)}.</>}
           </div>
         </Section>
@@ -204,9 +232,15 @@ export default function OrganizationApplication() {
               {app.reviewFlags.map((f, i) => (
                 <div key={i} className="row" style={{ gap: 8, alignItems: "flex-start", fontSize: 13.5, marginBottom: 6 }}>
                   <span style={{ color: "var(--crimson)" }}><Icon name="alert" size={15} /></span>
-                  <div><strong>{FLAG_LABEL[f.code] || f.code}.</strong> {f.related ? `${f.related.organizationName || "Another organization"}, ${f.related.branchName} (${f.related.address}), status ${f.related.status}.` : f.detail}</div>
+                  <div><strong>{FLAG_LABEL[f.code] || f.code}.</strong> {f.related ? `${f.related.organizationName || "Another organization"}, ${f.related.branchName} (${f.related.address}), status ${f.related.status}.` : f.listing ? `"${f.listing.name}", ${f.listing.address}, phone ${f.listing.phone || "none"}, listed ${fmtDate(f.listing.createdAt)}.` : f.detail}</div>
                 </div>
               ))}
+            </Section>
+          )}
+          {app.legacyListing && (
+            <Section title="Replaces the applicant's old listing">
+              <KV rows={[["Name", app.legacyListing.name], ["Address", app.legacyListing.address], ["Phone", app.legacyListing.phone], ["Listed", fmtDate(app.legacyListing.createdAt)]]} />
+              <div className="faint" style={{ fontSize: 12, marginTop: 6 }}>On approval this record becomes the verified listing; its history and stock carry over.</div>
             </Section>
           )}
           <Section title="Organization">
@@ -237,7 +271,7 @@ export default function OrganizationApplication() {
             ]} />
           </Section>
           <Section title="Documents">
-            <div className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}><Icon name="lock" size={13} /> Each link works for 5 minutes and every opening is recorded.</div>
+            <div className="muted" style={{ fontSize: 12.5, marginBottom: 10 }}><Icon name="lock" size={13} /> Each link works for 2 minutes on the device that opens it first, and every opening is recorded.</div>
             {current.map((d) => (
               <div key={d.id} className="row" style={{ padding: "8px 0", borderTop: "1px solid var(--border)" }}>
                 <Icon name="file" size={16} />
@@ -288,9 +322,16 @@ export default function OrganizationApplication() {
           {mine && (
             <Section title="Decision">
               <div style={{ display: "grid", gap: 8 }}>
-                <button className="btn btn-primary" disabled={!!busy || app.approvalBlockers.length > 0}
-                  onClick={async () => { if (await confirm({ title: `Approve ${name}?`, message: "It becomes a verified blood bank and the owner is notified. This is recorded in the audit log.", confirmLabel: "Approve" })) act("approve", {}, "Approved"); }}>
-                  <Icon name="check" size={15} />Approve
+                <button className="btn btn-primary" disabled={!!busy || app.approvalBlockers.length > 0 || !!approval}
+                  onClick={async () => {
+                    const two = app.twoPersonApproval;
+                    if (await confirm({
+                      title: two ? `Propose approving ${name}?` : `Approve ${name}?`,
+                      message: two ? "A different admin must confirm before it becomes verified. Any change you make after this withdraws the proposal." : "It becomes a verified blood bank and the owner is notified. This is recorded in the audit log.",
+                      confirmLabel: two ? "Propose approval" : "Approve",
+                    })) act("approve", {}, two ? "Proposed; waiting for a second admin" : "Approved");
+                  }}>
+                  <Icon name="check" size={15} />{app.twoPersonApproval ? (approval ? "Approval proposed" : "Propose approval") : "Approve"}
                 </button>
                 <button className="btn btn-outline" disabled={!!busy} onClick={() => setModal("corrections")}><Icon name="edit" size={15} />Request corrections</button>
                 <button className="btn btn-danger" disabled={!!busy} onClick={() => setModal("reject")}><Icon name="ban" size={15} />Reject</button>
@@ -320,6 +361,11 @@ export default function OrganizationApplication() {
         onSubmit={async (reasons, note) => { if (await act("reject", { reasons, note }, "Application rejected")) setModal(""); }} />}
       {config && <ScheduleModal open={modal === "schedule"} config={config} busy={busy === "video"} onClose={() => setModal("")}
         onSubmit={async (body) => { if (await act("video", body, "Call scheduled; the applicant was notified")) setModal(""); }} />}
+      {org && <TransferModal open={modal === "transfer"} busy={busy === "transfer"} onClose={() => setModal("")}
+        onSubmit={async (body) => {
+          const ok = await run("transfer", () => adminApi.startOwnershipTransfer(org.id, body), "Transfer started; the new owner was notified");
+          if (ok) setModal("");
+        }} />}
       {config && <OutcomeModal open={modal === "outcome"} config={config} busy={busy === "video/outcome"} onClose={() => setModal("")}
         onSubmit={async (body) => { if (await act("video/outcome", body, "Outcome recorded")) setModal(""); }} />}
     </div>
@@ -468,6 +514,25 @@ function OutcomeModal({ open, config, busy, onClose, onSubmit }: {
           </div>
         )}
         <Field label={outcome === "failed" ? "What went wrong" : "Notes (optional)"}><textarea className="textarea" rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+      </div>
+    </Modal>
+  );
+}
+
+function TransferModal({ open, busy, onClose, onSubmit }: {
+  open: boolean; busy: boolean; onClose: () => void; onSubmit: (body: { contact: string; note: string }) => void;
+}) {
+  const [contact, setContact] = useState("");
+  const [note, setNote] = useState("");
+  useEffect(() => { if (open) { setContact(""); setNote(""); } }, [open]);
+  const ready = contact.trim().length >= 5 && note.trim().length >= 10;
+  return (
+    <Modal open={open} title="Start an ownership transfer" onClose={onClose}
+      footer={<><button className="btn btn-outline" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!ready || busy} onClick={() => onSubmit({ contact: contact.trim(), note: note.trim() })}>{busy ? "Starting…" : "Start transfer"}</button></>}>
+      <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>The new owner must have a verified account. They accept in the app with their CNIC and a signed ownership document, then two admins approve.</p>
+      <div style={{ display: "grid", gap: 12 }}>
+        <Field label="New owner's email or phone"><input className="input" value={contact} onChange={(e) => setContact(e.target.value)} /></Field>
+        <Field label="Why the platform is starting this" hint="At least 10 characters. Kept in the audit log."><textarea className="textarea" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       </div>
     </Modal>
   );

@@ -1,0 +1,178 @@
+// UI tests for the Blood Bank review pages, run against the production build with the API
+// mocked at the network layer. Needs Playwright with Chromium:
+//   npm i --no-save playwright && npx playwright install chromium   (once)
+//   npm run test:ui
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { build, preview } from "vite";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+const API = "http://localhost:5000";
+
+let server, browser, base;
+before(async () => {
+  await build({ logLevel: "error", build: { outDir: "dist-uitest", emptyOutDir: true } });
+  server = await preview({ logLevel: "error", preview: { port: 0, strictPort: false }, build: { outDir: "dist-uitest" } });
+  base = server.resolvedUrls.local[0].replace(/\/$/, "");
+  browser = await chromium.launch();
+});
+after(async () => {
+  await browser?.close();
+  await new Promise((r) => server.httpServer.close(r));
+  (await import("node:fs")).rmSync("dist-uitest", { recursive: true, force: true });
+});
+
+const config = {
+  checks: [{ key: "licence_details", label: "Licence details", help: "", needsMethod: false }],
+  pbtaMethods: [{ key: "pbta_website", label: "PBTA website" }], videoMethods: [{ key: "google_meet", label: "Google Meet" }],
+  videoConfirmations: [], rejectionReasons: [{ key: "licence_invalid", label: "The licence could not be verified." }], correctable: { licence: ["number"], documents: ["licence"] },
+};
+function application(over = {}) {
+  return {
+    id: "a1", status: "in_review", revision: 7,
+    organization: { legalName: "City Blood Bank Trust", tradingName: "City Blood Bank", legalFormLabel: "Trust", registrationNumber: "TR-555", registrationAuthority: "Registrar" },
+    branch: { name: "Main", phone: "042 111 222 333", province: "Punjab", city: "Lahore", fullAddress: "12 Mall Road", location: { latitude: 31.5, longitude: 74.3 }, open24h: true, openMinutes: 0, closeMinutes: 0, operatingDays: [] },
+    representative: { fullName: "Ayesha Khan", designation: "Trustee", cnic: "35202-1234567-1", isOwner: true },
+    licence: { number: "PBTA/LHR/0042", issueDate: "2026-01-10", expiryDate: "2027-09-30", expired: false, authority: { code: "PBTA", name: "Punjab Blood Transfusion Authority" } },
+    documents: [],
+    reviewFlags: [{ code: "OWN_LEGACY_LISTING", detail: "", related: null, listing: { id: "l1", name: "Old City Bank", address: "Mall Road", phone: "0300", createdAt: "2024-01-01", ownListing: true, linked: false } }],
+    legacyListing: { id: "l1", name: "Old City Bank", address: "Mall Road", phone: "0300", createdAt: "2024-01-01", ownListing: true, linked: false },
+    twoPersonApproval: true,
+    review: { assignedTo: "me1", assignedName: "Sara", checks: {}, video: { status: "passed" }, corrections: [], correctionMessage: "", rejection: { reasons: [], note: "" }, decidedAt: null, decidedByName: "" },
+    requiredChecks: ["licence_details"], approvalBlockers: [],
+    organizationRecord: { id: "o1", status: "under_review", verifiedAt: null, suspension: { reason: "", code: "", at: null } },
+    history: [], submittedAt: "2026-12-20T10:00:00Z", resubmittedAt: null,
+    ...over,
+  };
+}
+
+async function open(path, { admin = { id: "me1", name: "Sara", role: "medical_reviewer" }, routes = {} } = {}) {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+  const errors = [];
+  const posts = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(`${API}/**`, async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    let body = { success: true };
+    if (req.method() === "POST") posts.push({ path: url.pathname, body: req.postDataJSON() });
+    const hit = Object.entries(routes).find(([k]) => `${req.method()} ${url.pathname}`.startsWith(k));
+    if (hit) body = typeof hit[1] === "function" ? hit[1](req, url) : hit[1];
+    else if (url.pathname.endsWith("/auth/me")) body = { success: true, admin: { ...admin, email: "a@x", permissions: ["approve_verification"] } };
+    else if (url.pathname.endsWith("/organization-applications/config")) body = { success: true, config };
+    await route.fulfill({ status: body.__status || 200, contentType: "application/json", body: JSON.stringify(body) });
+  });
+  await page.goto(`${base}/login`);
+  await page.evaluate(() => localStorage.setItem("blood_donation_admin_token", "t"));
+  await page.goto(`${base}${path}`);
+  return { page, errors, posts };
+}
+
+test("first admin proposes approval; the button says so", async () => {
+  let app = application();
+  const { page, errors, posts } = await open("/organization-applications/a1", {
+    routes: {
+      "GET /admin/organization-applications/a1": () => ({ success: true, application: app }),
+      "POST /admin/organization-applications/a1/approve": () => {
+        app = application({ review: { ...app.review, approval: { requestedBy: "me1", requestedByName: "Sara", requestedAt: "2026-12-22T10:00:00Z" } } });
+        return { success: true, application: app };
+      },
+    },
+  });
+  await page.getByRole("button", { name: "Propose approval" }).click();
+  await page.getByRole("button", { name: "Propose approval" }).last().click();
+  await page.getByText("Approval proposed by Sara").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Confirm approval" }).count(), 0, "proposer cannot confirm");
+  assert.ok(await page.getByRole("button", { name: "Withdraw proposal" }).isVisible());
+  assert.ok(await page.getByText("Replaces the applicant's old listing").isVisible());
+  assert.ok(await page.getByText("Matches the applicant's old listing").isVisible());
+  assert.equal(posts[0].path, "/admin/organization-applications/a1/approve");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("a second admin sees Confirm approval", async () => {
+  const app = application({ review: { ...application().review, assignedTo: "x", approval: { requestedBy: "other", requestedByName: "Omar", requestedAt: "2026-12-22T10:00:00Z" } } });
+  const { page, errors, posts } = await open("/organization-applications/a1", {
+    routes: {
+      "GET /admin/organization-applications/a1": { success: true, application: app },
+      "POST /admin/organization-applications/a1/approve/confirm": { success: true, application: { ...app, status: "approved" } },
+    },
+  });
+  await page.getByRole("button", { name: "Confirm approval" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Confirm approval" }).click();
+  await page.waitForTimeout(300);
+  assert.equal(posts.at(-1).path, "/admin/organization-applications/a1/approve/confirm");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("owner-left suspension offers an ownership transfer instead of Reinstate", async () => {
+  const app = application({ status: "approved", organizationRecord: { id: "o1", status: "suspended", verifiedAt: "2026-01-01", suspension: { reason: "Owner account deleted", code: "owner_left", at: "2026-12-21T00:00:00Z" } } });
+  const { page, errors, posts } = await open("/organization-applications/a1", {
+    routes: {
+      "GET /admin/organization-applications/a1": { success: true, application: app },
+      "POST /admin/organizations/o1/ownership-transfer": { success: true, request: { id: "r1" } },
+    },
+  });
+  await page.getByRole("button", { name: "Start ownership transfer" }).click();
+  assert.equal(await page.getByRole("button", { name: "Reinstate" }).count(), 0);
+  const dialog = page.getByRole("dialog");
+  const start = dialog.getByRole("button", { name: "Start transfer" });
+  assert.ok(await start.isDisabled());
+  await dialog.locator("input").fill("new@owner.pk");
+  await dialog.locator("textarea").fill("Owner passed away; trustees nominated a successor.");
+  await start.click();
+  await page.waitForTimeout(300);
+  assert.deepEqual(posts.at(-1), { path: "/admin/organizations/o1/ownership-transfer", body: { contact: "new@owner.pk", note: "Owner passed away; trustees nominated a successor." } });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("licence renewal approval needs a PBTA method and the document match", async () => {
+  const req = {
+    id: "r1", type: "licence_renewal", status: "submitted", revision: 3,
+    organization: { id: "o1", name: "City Blood Bank", legalName: "City Blood Bank Trust", status: "suspended", suspension: { reason: "Licence expired", code: "licence_expired", at: null }, applicationId: "a1" },
+    branch: { id: "b1", name: "Main", city: "Lahore", licence: { number: "PBTA/1", issueDate: "2025-01-01", expiryDate: "2026-12-01", authorityName: "PBTA" } },
+    requestedBy: { name: "Ayesha", email: "a@x", phone: "" }, requestedByAdminName: "", currentOwner: { name: "Ayesha", email: "a@x", phone: "" }, target: null,
+    data: { number: "PBTA/2", issueDate: "2026-12-01", expiryDate: "2028-12-01" },
+    files: [{ id: "f1", kind: "licence", status: "current", mimeType: "application/pdf", bytes: 1, originalName: "l.pdf", uploadedAt: "2026-12-21" }],
+    missingFiles: [], review: { decidedAt: null, decidedByName: "", note: "", checks: {} }, twoPersonApproval: false, history: [{ type: "submitted", actorType: "user", actorName: "Ayesha", at: "2026-12-21", data: {} }],
+    submittedAt: "2026-12-21", createdAt: "2026-12-20",
+  };
+  const { page, errors, posts } = await open("/organization-requests/r1", {
+    routes: {
+      "GET /admin/organization-requests/r1": { success: true, request: req },
+      "POST /admin/organization-requests/r1/approve": { success: true, request: { ...req, status: "approved", review: { ...req.review, decidedByName: "Sara", decidedAt: "2026-12-22" } } },
+    },
+  });
+  await page.getByRole("button", { name: "Approve" }).first().click();
+  const dialog = page.getByRole("dialog");
+  const ok = dialog.getByRole("button", { name: "Approve" });
+  assert.ok(await ok.isDisabled());
+  await dialog.locator("select").selectOption("pbta_website");
+  assert.ok(await ok.isDisabled(), "still needs the document match");
+  await dialog.getByRole("checkbox").check();
+  await ok.click();
+  await page.getByText("By Sara").waitFor();
+  assert.deepEqual(posts.at(-1).body, { revision: 3, method: "pbta_website", reference: "", documentMatches: true });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("organization requests list shows counts and the second-approval tab", async () => {
+  const { page, errors } = await open("/organization-requests", {
+    routes: {
+      "GET /admin/organization-requests": { success: true, items: [{ id: "r2", type: "ownership_transfer", status: "submitted", organizationName: "City Blood Bank", organizationStatus: "verified", requestedByName: "Ayesha", targetName: "Bilal", approvalProposedBy: "Omar", submittedAt: "2026-12-21", createdAt: "2026-12-20" }], total: 1, page: 1, limit: 25, counts: { open: 1, awaiting_approval: 1, waiting: 0, closed: 0 } },
+    },
+  });
+  await page.getByText("Ownership transfer").first().waitFor();
+  assert.ok(await page.getByText("Proposed by Omar").isVisible());
+  assert.ok(await page.getByText("Needs second approval").isVisible());
+  await page.getByText("City Blood Bank").click();
+  await page.waitForURL(/organization-requests\/r2/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});

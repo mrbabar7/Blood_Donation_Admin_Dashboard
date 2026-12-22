@@ -14,10 +14,11 @@ export type QueueRow = {
 };
 type Data = { items: QueueRow[]; total: number; page: number; limit: number; counts: Record<string, number> };
 
-type Tab = "new" | "in_review" | "video" | "waiting" | "approved" | "rejected" | "suspended" | "withdrawn";
+type Tab = "new" | "in_review" | "awaiting_approval" | "video" | "waiting" | "approved" | "rejected" | "suspended" | "withdrawn";
 const TABS: { key: Tab; label: string; hot?: boolean }[] = [
   { key: "new", label: "New", hot: true },
   { key: "in_review", label: "In review" },
+  { key: "awaiting_approval", label: "Needs second approval", hot: true },
   { key: "video", label: "Video scheduled" },
   { key: "waiting", label: "Waiting for applicant" },
   { key: "approved", label: "Verified" },
@@ -38,6 +39,8 @@ export const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
 export const FLAG_LABEL: Record<string, string> = {
   SAME_ADDRESS: "Same address as another branch",
   NEARBY_BRANCH: "Another branch within 25 m",
+  OWN_LEGACY_LISTING: "Matches the applicant's old listing",
+  LEGACY_LISTING_MATCH: "Matches another account's old listing",
 };
 
 const daysSince = (iso?: string | null) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : 0);
@@ -55,7 +58,7 @@ export default function OrganizationApplications() {
   const counts = load.data?.counts || {};
   const items = load.data?.items || [];
   const totalPages = load.data ? Math.max(1, Math.ceil(load.data.total / load.data.limit)) : 1;
-  const working = ["new", "in_review", "video", "waiting"].includes(tab);
+  const working = ["new", "in_review", "awaiting_approval", "video", "waiting"].includes(tab);
 
   return (
     <div>

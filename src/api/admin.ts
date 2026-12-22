@@ -35,10 +35,17 @@ export const adminApi = {
   orgApp: (id: string) => apiClient.get(`/admin/organization-applications/${id}`),
   orgAppDocumentLink: (id: string, documentId: string) =>
     apiClient.get(`/admin/organization-applications/${id}/documents/${documentId}/link`),
-  orgAppAction: (id: string, action: "claim" | "release" | "approve" | "reject" | "corrections" | "video" | "video/outcome" | "suspend" | "reinstate", body: Record<string, unknown> = {}) =>
+  orgAppAction: (id: string, action: "claim" | "release" | "approve" | "approve/confirm" | "approve/cancel" | "reject" | "corrections" | "video" | "video/outcome" | "suspend" | "reinstate", body: Record<string, unknown> = {}) =>
     apiClient.post(`/admin/organization-applications/${id}/${action}`, body),
   orgAppCheck: (id: string, check: string, body: Record<string, unknown>) =>
     apiClient.put(`/admin/organization-applications/${id}/checks/${check}`, body),
+  // Licence renewals and ownership transfers (F2).
+  orgRequests: (params: { tab?: string; type?: string; page?: number; limit?: number }) => apiClient.get("/admin/organization-requests", { params }),
+  orgRequest: (id: string) => apiClient.get(`/admin/organization-requests/${id}`),
+  orgRequestFileLink: (id: string, fileId: string) => apiClient.get(`/admin/organization-requests/${id}/files/${fileId}/link`),
+  orgRequestAction: (id: string, action: "approve" | "reject" | "approve/cancel", body: Record<string, unknown> = {}) =>
+    apiClient.post(`/admin/organization-requests/${id}/${action}`, body),
+  startOwnershipTransfer: (orgId: string, body: { contact: string; note: string }) => apiClient.post(`/admin/organizations/${orgId}/ownership-transfer`, body),
   approveVerification: (type: string, id: string) => apiClient.post(`/admin/verification-queue/${type}/${id}/approve`),
   rejectVerification: (type: string, id: string, reason?: string) =>
     apiClient.post(`/admin/verification-queue/${type}/${id}/reject`, { reason }),
