@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { adminApi } from "../api/admin";
 import { useAdminAuth } from "../context/AdminAuthContext";
 import { Empty, PageHeader, Pager, SearchInput, SkeletonRows, Tabs, useDebounced, useLoad } from "../ui/kit";
@@ -78,6 +78,16 @@ export default function DirectoryManagement() {
   return (
     <div>
       <PageHeader title={meta.title} subtitle={`Review, edit, suspend or remove every ${meta.singular} listed in the app.`} />
+      {type === "bloodbanks" && (
+        <div className="card" style={{ marginBottom: 14 }}>
+          <div className="row" style={{ gap: 8, alignItems: "flex-start" }}><Icon name="info" size={16} />
+            <div style={{ fontSize: 13.5 }}>
+              Only blood banks approved in <Link to="/organization-applications">Blood bank applications</Link> are shown in the app and take reservations.
+              Listings from the old form stay hidden until the owner registers again; they can't be verified here. Suspend or reinstate a verified blood bank from its application.
+            </div>
+          </div>
+        </div>
+      )}
       <Tabs value={status} onChange={setStatus} items={[
         { key: "all", label: "All", count: d?.counts?.total }, { key: "verified", label: "Verified", count: d?.counts?.verified },
         { key: "pending", label: "Pending review", count: d?.counts?.pending, hot: true }, { key: "suspended", label: "Suspended", count: d?.counts?.suspended },
