@@ -11,7 +11,6 @@ const TYPES: Record<string, { title: string; singular: string; icon: string }> =
   bloodbanks: { title: "Blood banks", singular: "blood bank", icon: "drop" },
   hospitals: { title: "Hospitals", singular: "hospital", icon: "hospital" },
   ambulances: { title: "Ambulances", singular: "ambulance service", icon: "truck" },
-  ngos: { title: "NGOs & partners", singular: "NGO", icon: "building" },
 };
 const HIDDEN = new Set(["_id", "__v", "user", "userId", "createdAt", "updatedAt", "isSuspended", "suspendReason", "suspendedAt", "formType", "password", "archived"]);
 

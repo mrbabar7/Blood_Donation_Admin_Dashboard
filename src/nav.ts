@@ -24,7 +24,6 @@ export const NAV: NavGroup[] = [
     { label: "Blood banks", to: "/directories/bloodbanks", icon: "drop", perm: "view_donors_requests" },
     { label: "Hospitals", to: "/directories/hospitals", icon: "hospital", perm: "view_donors_requests" },
     { label: "Ambulances", to: "/directories/ambulances", icon: "truck", perm: "view_donors_requests" },
-    { label: "NGOs & partners", to: "/directories/ngos", icon: "building", perm: "view_donors_requests" },
     { label: "Regions & cities", to: "/regions", icon: "pin", perm: "view_donors_requests", keywords: "provinces districts" },
   ]},
   { title: "Content & reach", items: [

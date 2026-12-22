@@ -7,7 +7,7 @@ import Icon from "../ui/Icon";
 import { fmtNum, timeAgo } from "../ui/format";
 
 const KIND_ICON: Record<string, string> = { review: "star", hero: "heart", org: "building" };
-const ORG_LABEL: Record<string, string> = { hospitals: "Hospitals", bloodbanks: "Blood banks", ambulances: "Ambulances", ngos: "NGOs & partners" };
+const ORG_LABEL: Record<string, string> = { hospitals: "Hospitals", bloodbanks: "Blood banks", ambulances: "Ambulances" };
 
 // The "people and trust" side of the platform in one place: members, reviews, Our Heroes and
 // organisation registrations, with shortcuts to act on each.
