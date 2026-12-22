@@ -42,6 +42,8 @@ export const VerificationQueue = page(["/verification"], () => import("./pages/V
 export const OrganizationApplications = page(["/organization-applications"], () => import("./pages/OrganizationApplications"));
 export const OrganizationRequests = page(["/organization-requests"], () => import("./pages/OrganizationRequests"));
 export const OrganizationRequest = page([], () => import("./pages/OrganizationRequest"));
+export const BloodBankOversight = page(["/blood-banks"], () => import("./pages/BloodBankOversight"));
+export const BloodBankOversightDetail = page([], () => import("./pages/BloodBankOversightDetail"));
 export const OrganizationApplication = page([], () => import("./pages/OrganizationApplication"));
 export const RegionsCities = page(["/regions"], () => import("./pages/RegionsCities"));
 export const DirectoryManagement = page([], () => import("./pages/DirectoryManagement"));

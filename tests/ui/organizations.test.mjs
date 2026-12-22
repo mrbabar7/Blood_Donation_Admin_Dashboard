@@ -209,3 +209,44 @@ test("a new branch needs licence, document and location confirmed; flags are sho
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+const OVERSIGHT_ROW = {
+  id: "o1", applicationId: "a1", name: "City Blood Bank", legalName: "City Blood Bank Trust", province: "Punjab", status: "verified", verifiedAt: "2026-12-01T00:00:00Z", ownerName: "Ayesha Khan",
+  branches: 2, listed: 1, team: 3, licenceDaysLeft: 12, oldestStockAt: null, pending: 2, held: 1, slow: 1, unitsInStock: 14,
+  flags: [{ code: "SLOW_ANSWERS", severity: "critical", data: { count: 1 } }, { code: "LICENCE_EXPIRING", severity: "warning", data: { days: 12 } }],
+};
+
+test("verified blood banks: flags, detail and report", async () => {
+  const { page, errors } = await open("/blood-banks", {
+    routes: {
+      "GET /admin/organization-oversight/report": () => ({
+        success: true,
+        report: {
+          period: { from: "2026-11-23", to: "2026-12-22" },
+          totals: { organizations: 1, suspended: 0, newlyVerified: 1, reservations: 5, fulfilled: 3, fulfilmentRate: 60, declined: 1, expired: 1, noShow: 0, medianAnswerMinutes: 35, unitsIssued: 6, unitsDiscarded: 1, unitsExpired: 0, declineReasons: { no_stock: 1 } },
+          rows: [{ id: "o1", name: "City Blood Bank", province: "Punjab", status: "verified", branches: 2, reservations: 5, answered: 4, fulfilled: 3, declined: 1, unanswered: 1, cancelled: 0, medianAnswerMinutes: 35, unitsReceived: 10, unitsIssued: 6, unitsDiscarded: 1, unitsExpired: 0 }],
+        },
+      }),
+      "GET /admin/organization-oversight/o1": () => ({
+        success: true,
+        organization: { id: "o1", applicationId: "a1", name: "City Blood Bank", legalName: "City Blood Bank Trust", legalForm: "trust", registrationNumber: "TR-555", province: "Punjab", status: "verified", verifiedAt: "2026-12-01T00:00:00Z", suspension: null },
+        branches: [{ id: "b1", name: "Main", isMain: true, status: "active", city: "Lahore", fullAddress: "12 Mall Road", phone: "042", location: { latitude: 31.5, longitude: 74.3 }, licence: { number: "PBTA/1", expiryDate: "2027-01-03", daysLeft: 12 }, listed: true, hiddenReason: "", listingId: "l1", stock: [{ bloodGroup: "O+", level: "medium" }], stockUpdatedAt: "2026-12-22T08:00:00Z", hasUnits: true, unitsByGroup: { "O+": 6 }, closedReason: "" }],
+        team: [{ id: "m1", name: "Ayesha Khan", email: "a@x.pk", phone: "0300", role: "owner", branchIds: [], since: "2026-12-01T00:00:00Z" }],
+        requests: [], reservations30d: { byStatus: { fulfilled: 3, declined: 1 }, medianAnswerMinutes: 35 }, stock30d: [{ type: "issued", reason: "", units: 6 }],
+        activity: [{ id: "x1", type: "reservation_confirmed", actorName: "Ali", actorType: "user", at: "2026-12-22T09:00:00Z", data: { bloodGroup: "O+", units: 2 } }],
+      }),
+      "GET /admin/organization-oversight": () => ({ success: true, items: [OVERSIGHT_ROW], total: 1, page: 1, limit: 50, totals: { organizations: 1, suspended: 0, needsAttention: 1, pendingReservations: 2, slowReservations: 1 } }),
+    },
+  });
+  await page.getByText("1 reservation unanswered for 2+ hours").waitFor();
+  await page.getByText("Licence expires in 12 days").waitFor();
+  await page.getByText("City Blood Bank").first().click();
+  await page.getByText("Levels follow the units recorded in the branch inventory.").waitFor();
+  await page.getByText("O+ Some · 6").waitFor();
+  assert.ok(await page.getByRole("link", { name: "Application, suspend or reinstate" }).isVisible());
+  await page.goto(`${base}/blood-banks?tab=report`);
+  await page.getByText("60%").waitFor();
+  await page.getByText("Not in stock: 1").waitFor();
+  assert.deepEqual(errors, []);
+  await page.close();
+});

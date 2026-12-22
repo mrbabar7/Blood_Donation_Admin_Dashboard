@@ -21,6 +21,7 @@ export const NAV: NavGroup[] = [
     { label: "Verification queue", to: "/verification", icon: "shieldcheck", perm: "approve_verification", badge: "pendingVerification", keywords: "approve reject organisations" },
     { label: "Blood bank applications", to: "/organization-applications", icon: "drop", perm: "approve_verification", keywords: "verify pbta licence video call approve reject corrections organization applications" },
     { label: "Organization requests", to: "/organization-requests", icon: "key", perm: "approve_verification", keywords: "licence renewal ownership transfer owner organization requests" },
+    { label: "Verified blood banks", to: "/blood-banks", icon: "drop", perm: "approve_verification", keywords: "blood banks oversight monitoring stock reservations report licence verified organizations" },
   ]},
   { title: "Directories", items: [
     { label: "Blood banks", to: "/directories/bloodbanks", icon: "drop", perm: "view_donors_requests" },

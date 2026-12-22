@@ -46,6 +46,12 @@ export const adminApi = {
   orgRequestAction: (id: string, action: "approve" | "reject" | "approve/cancel", body: Record<string, unknown> = {}) =>
     apiClient.post(`/admin/organization-requests/${id}/${action}`, body),
   startOwnershipTransfer: (orgId: string, body: { contact: string; note: string }) => apiClient.post(`/admin/organizations/${orgId}/ownership-transfer`, body),
+  // Oversight of verified blood banks (F9), read-only.
+  orgOversight: (params: { status?: string; q?: string; flag?: string; page?: number }) => apiClient.get("/admin/organization-oversight", { params }),
+  orgOversightDetail: (orgId: string) => apiClient.get(`/admin/organization-oversight/${orgId}`),
+  orgOversightReservations: (params: { status?: string; orgId?: string; before?: string; limit?: number }) => apiClient.get("/admin/organization-oversight/reservations", { params }),
+  orgOversightReport: (params: { from?: string; to?: string }) => apiClient.get("/admin/organization-oversight/report", { params }),
+  orgOversightReportCsv: (params: { from?: string; to?: string }) => apiClient.get("/admin/organization-oversight/report.csv", { params, responseType: "blob" }),
   approveVerification: (type: string, id: string) => apiClient.post(`/admin/verification-queue/${type}/${id}/approve`),
   rejectVerification: (type: string, id: string, reason?: string) =>
     apiClient.post(`/admin/verification-queue/${type}/${id}/reject`, { reason }),
