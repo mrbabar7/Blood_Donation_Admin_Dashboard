@@ -7,6 +7,7 @@ import { useRealtime } from "../context/RealtimeContext";
 import { Avatar, BloodTag, Empty, PageHeader, Pager, SearchInput, Skeleton, SkeletonRows, Stat, Switch, Tabs, useDebounced, useLoad } from "../ui/kit";
 import { Drawer, Modal, useConfirm, useToast } from "../ui/overlays";
 import Icon from "../ui/Icon";
+import ServiceChatReports from "./ServiceChatReports";
 import { clock, dayLabel, errMsg, fmtDate, timeAgo } from "../ui/format";
 
 const REASON: Record<string, { label: string; cls: string }> = {
@@ -14,16 +15,19 @@ const REASON: Record<string, { label: string; cls: string }> = {
   social_contact: { label: "Social / WhatsApp", cls: "badge-amber" }, money_request: { label: "Money / payment", cls: "badge-coral" },
   abusive_language: { label: "Abusive language", cls: "badge-coral" }, personal_chat: { label: "Personal chat", cls: "badge-indigo" },
   custom_keyword: { label: "Your keyword", cls: "badge-indigo" }, manual_review: { label: "Flagged by staff", cls: "badge-muted" },
+  reported_harassment: { label: "Reported: harassment", cls: "badge-coral" }, reported_scam: { label: "Reported: scam or money", cls: "badge-coral" },
+  reported_spam: { label: "Reported: spam", cls: "badge-amber" }, reported_inappropriate: { label: "Reported: inappropriate", cls: "badge-amber" },
+  reported_privacy: { label: "Reported: private details", cls: "badge-amber" }, reported_other: { label: "Reported: other", cls: "badge-muted" },
 };
 const SEV: Record<string, string> = { high: "badge-coral", medium: "badge-amber", low: "badge-muted" };
 const imgSrc = (u?: string) => (u && u.startsWith("/") ? `${API_URL}${u}` : u);
 
-type TabKey = "flags" | "chats" | "rules";
+type TabKey = "flags" | "chats" | "rules" | "services";
 
 export default function ChatMonitor() {
   const [params, setParams] = useSearchParams();
   const raw = params.get("tab");
-  const tab: TabKey = raw === "chats" || raw === "rules" ? raw : params.get("user") ? "chats" : "flags";
+  const tab: TabKey = raw === "chats" || raw === "rules" || raw === "services" ? raw : params.get("user") ? "chats" : "flags";
   const { subscribe } = useRealtime();
   const stats = useLoad<any>(() => adminApi.chatStats().then((r) => r.data.stats), []);
   useEffect(() => subscribe("chat:flag", () => stats.reload()), [subscribe]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -39,9 +43,10 @@ export default function ChatMonitor() {
         <Stat label="Chat-restricted users" value={s ? s.mutedNow : "—"} />
       </div>
       <Tabs<TabKey> value={tab} onChange={(t) => { const n = new URLSearchParams(); n.set("tab", t); setParams(n, { replace: true }); }}
-        items={[{ key: "flags", label: "Flagged messages", icon: "alert", count: s?.openFlags, hot: true }, { key: "chats", label: "All conversations", icon: "chat" }, { key: "rules", label: "Auto-moderation rules", icon: "settings" }]} />
+        items={[{ key: "flags", label: "Flagged messages", icon: "alert", count: s?.openFlags, hot: true }, { key: "chats", label: "All conversations", icon: "chat" }, { key: "services", label: "Provider chat reports", icon: "shield" }, { key: "rules", label: "Auto-moderation rules", icon: "settings" }]} />
       {tab === "flags" && <FlagsTab onChanged={stats.reload} />}
       {tab === "chats" && <ChatsTab />}
+      {tab === "services" && <ServiceChatReports />}
       {tab === "rules" && <RulesTab topFlagged={s?.topFlagged} byReason={s?.byReason} />}
     </div>
   );
@@ -92,7 +97,7 @@ function FlagsTab({ onChanged }: { onChanged: () => void }) {
                       {f.sender?.chatMutedUntil && new Date(f.sender.chatMutedUntil) > new Date() && <span className="badge badge-muted"><Icon name="ban" size={11} />chat restricted</span>}
                     </div>
                     <div style={{ margin: "8px 0", padding: "9px 12px", background: "var(--surface-alt)", borderRadius: 10, borderLeft: "3px solid var(--crimson)", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{f.text || <em className="faint">(message removed)</em>}</div>
-                    <div className="faint" style={{ fontSize: 12 }}>{timeAgo(f.createdAt)} · {f.source === "auto" ? "caught automatically" : "flagged by staff"}{f.status !== "open" && ` · ${f.resolution} by ${f.reviewedBy}`}{f.sender?.chatWarnings ? ` · ${f.sender.chatWarnings} prior warning(s)` : ""}</div>
+                    <div className="faint" style={{ fontSize: 12 }}>{timeAgo(f.createdAt)} · {f.source === "auto" ? "caught automatically" : f.source === "user_report" ? "reported by the receiver" : "flagged by staff"}{f.status !== "open" && ` · ${f.resolution} by ${f.reviewedBy}`}{f.sender?.chatWarnings ? ` · ${f.sender.chatWarnings} prior warning(s)` : ""}</div>
                   </div>
                   <div className="row" style={{ gap: 6, flex: "none" }}>
                     <button className="btn btn-outline btn-sm" onClick={() => setOpenChat(String(f.requestId))}><Icon name="eye" size={14} />Context</button>

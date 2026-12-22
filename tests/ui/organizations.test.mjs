@@ -346,3 +346,39 @@ test("hospitals: flags, patient requests without patient details, detail shows d
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("provider chat reports: list, drawer hides photos, dismiss posts the action", async () => {
+  const row = { id: "r1", conversationId: "c1", organization: { id: "o1", name: "City Blood Bank", type: "bloodbank", verified: true }, branchName: "Main", kind: "bloodbank_reservation", reporterSide: "user", reason: "scam", note: "asked for money", snapshot: "Send Rs 5000 first", status: "open", resolution: "", createdAt: "2026-12-22T10:00:00Z" };
+  const { page, errors, posts } = await open("/chat-monitor?tab=services", {
+    admin: { id: "me1", name: "Sara", role: "platform_admin" },
+    routes: {
+      "GET /admin/auth/me": { success: true, admin: { id: "me1", name: "Sara", role: "platform_admin", email: "a@x", permissions: ["monitor_chats", "approve_verification"] } },
+      "GET /admin/chat-stats": { success: true, stats: { messagesToday: 0, flagsToday: 0, openFlags: 0, mutedNow: 0, topFlagged: [], byReason: [] } },
+      "GET /admin/service-chat-reports/r1": {
+        success: true,
+        report: { id: "r1", reason: "scam", note: "asked for money", reporterSide: "user", reportedSide: "org", snapshot: "Send Rs 5000 first", status: "open", createdAt: "2026-12-22T10:00:00Z", messageId: "m2" },
+        conversation: { id: "c1", kind: "bloodbank_reservation", organization: { name: "City Blood Bank" }, closedByPlatform: false },
+        reportedUser: { id: "s1", name: "Bilal", mutedUntil: null, banned: false },
+        messages: [
+          { id: "m1", side: "org", senderName: "Bilal", branchName: "Main", type: "image", text: "", image: { hidden: true }, createdAt: "2026-12-22T09:59:00Z", withdrawn: false, reported: false },
+          { id: "m2", side: "org", senderName: "Bilal", branchName: "Main", type: "text", text: "Send Rs 5000 first", createdAt: "2026-12-22T10:00:00Z", withdrawn: false, reported: true },
+        ],
+      },
+      "POST /admin/service-chat-reports/r1/resolve": { success: true, status: "dismissed", resolution: "dismissed" },
+      "GET /admin/service-chat-reports": { success: true, items: [row], total: 1, open: 1, page: 1, limit: 50 },
+    },
+  });
+  await page.getByText("City Blood Bank").first().waitFor();
+  await page.locator(".badge", { hasText: "Scam or money request" }).first().waitFor();
+  await page.getByRole("button", { name: "Review" }).click();
+  await page.getByText("Photo (not shown)").waitFor();
+  assert.equal(await page.locator("img[src*='cloudinary']").count(), 0);
+  await page.getByText("Pause their messages").waitFor();
+  await page.getByRole("button", { name: "Dismiss report" }).click();
+  await page.waitForTimeout(300);
+  const post = posts.find((p) => p.path === "/admin/service-chat-reports/r1/resolve");
+  assert.ok(post, "resolve was posted");
+  assert.equal(post.body.action, "dismiss");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
