@@ -7,13 +7,13 @@ import { fmtDate, timeAgo } from "../ui/format";
 
 // Licence renewals and ownership transfers sent by verified organizations (F2).
 type Row = {
-  id: string; type: "licence_renewal" | "ownership_transfer"; status: string; organizationName: string; organizationStatus: string | null;
+  id: string; type: "licence_renewal" | "ownership_transfer" | "new_branch"; status: string; organizationName: string; organizationStatus: string | null;
   requestedByName: string; targetName: string; approvalProposedBy: string; submittedAt: string | null; createdAt: string;
 };
 type Data = { items: Row[]; total: number; page: number; limit: number; counts: Record<string, number> };
 type Tab = "open" | "awaiting_approval" | "waiting" | "closed";
 
-export const REQUEST_TYPE_LABEL: Record<string, string> = { licence_renewal: "Licence renewal", ownership_transfer: "Ownership transfer" };
+export const REQUEST_TYPE_LABEL: Record<string, string> = { licence_renewal: "Licence renewal", ownership_transfer: "Ownership transfer", new_branch: "New branch" };
 export const REQUEST_STATUS: Record<string, { label: string; cls: string }> = {
   draft: { label: "Being prepared", cls: "badge-muted" },
   awaiting_acceptance: { label: "Waiting for new owner", cls: "badge-muted" },
@@ -38,7 +38,7 @@ export default function OrganizationRequests() {
 
   return (
     <div>
-      <PageHeader title="Organization requests" subtitle="Licence renewals and ownership transfers from verified organizations. Ownership transfers need two admins." />
+      <PageHeader title="Organization requests" subtitle="Licence renewals, ownership transfers and new branches from verified organizations. Ownership transfers need two admins." />
       <Tabs value={tab} onChange={(t) => { setParams({ tab: t }); setPage(1); }} items={[
         { key: "open", label: "To review", count: counts.open, hot: true },
         { key: "awaiting_approval", label: "Needs second approval", count: counts.awaiting_approval, hot: true },
@@ -50,6 +50,7 @@ export default function OrganizationRequests() {
           <option value="">All request types</option>
           <option value="licence_renewal">Licence renewals</option>
           <option value="ownership_transfer">Ownership transfers</option>
+          <option value="new_branch">New branches</option>
         </select>
       </div>
       <div className="card" style={{ padding: 0 }}>

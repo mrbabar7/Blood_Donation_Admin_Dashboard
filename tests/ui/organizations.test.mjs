@@ -176,3 +176,36 @@ test("organization requests list shows counts and the second-approval tab", asyn
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("a new branch needs licence, document and location confirmed; flags are shown", async () => {
+  const req = {
+    id: "r9", type: "new_branch", status: "submitted", revision: 2,
+    organization: { id: "o1", name: "City Blood Bank", legalName: "City Blood Bank Trust", status: "verified", suspension: { reason: "", code: "", at: null }, applicationId: "a1" },
+    branch: null, requestedBy: { name: "Ayesha", email: "a@x", phone: "" }, requestedByAdminName: "", currentOwner: { name: "Ayesha", email: "a@x", phone: "" }, target: null,
+    data: { branch: { name: "Gulberg", phone: "042 1", province: "Punjab", city: "Lahore", fullAddress: "9 Main Blvd", location: { latitude: 31.5, longitude: 74.3 }, open24h: true, operatingDays: ["Mon", "Sun"] }, licence: { number: "PBTA/G/1", issueDate: "2026-11-01", expiryDate: "2028-11-01" } },
+    files: [{ id: "f1", kind: "licence", status: "current", mimeType: "application/pdf", bytes: 1, originalName: "l.pdf", uploadedAt: "2026-12-21" }],
+    missingFiles: [], review: { decidedAt: null, decidedByName: "", note: "", checks: {} }, twoPersonApproval: false,
+    flags: [{ code: "NEARBY_BRANCH", detail: "", related: { branchName: "Main", address: "8 Main Blvd, Lahore", organizationName: "Other Bank", status: "active" } }],
+    history: [], submittedAt: "2026-12-21", createdAt: "2026-12-20",
+  };
+  const { page, errors, posts } = await open("/organization-requests/r9", {
+    routes: {
+      "GET /admin/organization-requests/r9": { success: true, request: req },
+      "POST /admin/organization-requests/r9/approve": { success: true, request: { ...req, status: "approved", review: { ...req.review, decidedByName: "Sara", decidedAt: "2026-12-22" } } },
+    },
+  });
+  await page.getByText("Another organization's branch within 25 m").waitFor();
+  assert.ok(await page.getByText("Other Bank, Main").isVisible());
+  await page.getByRole("button", { name: "Approve" }).first().click();
+  const dialog = page.getByRole("dialog");
+  const ok = dialog.getByRole("button", { name: "Approve" });
+  await dialog.locator("select").selectOption("pbta_phone");
+  await dialog.getByRole("checkbox").first().check();
+  assert.ok(await ok.isDisabled(), "location still unconfirmed");
+  await dialog.getByRole("checkbox").nth(1).check();
+  await ok.click();
+  await page.getByText("By Sara").waitFor();
+  assert.deepEqual(posts.at(-1).body, { revision: 2, method: "pbta_phone", reference: "", documentMatches: true, locationVerified: true });
+  assert.deepEqual(errors, []);
+  await page.close();
+});

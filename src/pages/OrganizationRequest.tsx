@@ -10,7 +10,7 @@ import { REQUEST_STATUS, REQUEST_TYPE_LABEL } from "./OrganizationRequests";
 
 type FileRow = { id: string; kind: string; status: string; mimeType: string; bytes: number; originalName: string; uploadedAt: string };
 type Req = {
-  id: string; type: "licence_renewal" | "ownership_transfer"; status: string; revision: number;
+  id: string; type: "licence_renewal" | "ownership_transfer" | "new_branch"; status: string; revision: number;
   organization: { id: string; name: string; legalName: string; status: string; suspension: { reason: string; code: string; at: string | null }; applicationId: string } | null;
   branch: { id: string; name: string; city: string; licence: { number: string; issueDate: string; expiryDate: string; authorityName: string } } | null;
   requestedBy: { name: string; email: string; phone: string } | null; requestedByAdminName: string;
@@ -19,12 +19,20 @@ type Req = {
   data: Record<string, any>; files: FileRow[]; missingFiles: { kind: string; label: string }[];
   review: { approval?: { requestedBy: string | null; requestedByName: string; requestedAt: string | null }; decidedAt: string | null; decidedByName: string; note: string; checks: Record<string, any> };
   twoPersonApproval: boolean;
+  flags: { code: string; detail: string; related: { branchName: string; address: string; organizationName: string; status: string } | null }[];
   history: { type: string; actorType: string; actorName: string; at: string; data: Record<string, any> }[];
   submittedAt: string | null; createdAt: string;
 };
 
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const hhmm = (m?: number | null) => (m == null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+const FLAG_LABEL: Record<string, string> = {
+  SAME_ADDRESS: "Same address as another organization's branch",
+  NEARBY_BRANCH: "Another organization's branch within 25 m",
+  LEGACY_LISTING_MATCH: "Matches an old-form listing by another account",
+};
 const FILE_LABEL: Record<string, string> = {
-  licence: "Renewed licence", cnic_front: "New owner's CNIC (front)", cnic_back: "New owner's CNIC (back)", ownership_document: "Signed ownership document",
+  licence: "Licence copy", cnic_front: "New owner's CNIC (front)", cnic_back: "New owner's CNIC (back)", ownership_document: "Signed ownership document",
 };
 const METHODS = [
   { key: "pbta_website", label: "PBTA website" }, { key: "pbta_phone", label: "Phone call to PBTA" },
@@ -126,6 +134,39 @@ export default function OrganizationRequest() {
               ]} />
             </div>
           )}
+          {req.type === "new_branch" && req.data.branch && (
+            <>
+              {(req.flags || []).length > 0 && (
+                <div className="card" style={{ marginBottom: 14, borderColor: "var(--amber, #d97706)" }}>
+                  <h3 style={{ marginTop: 0 }}>Check before approving</h3>
+                  {req.flags.map((f, i) => (
+                    <div key={i} className="row" style={{ gap: 8, fontSize: 13.5, padding: "4px 0" }}><Icon name="alert" size={15} />
+                      <div><strong>{FLAG_LABEL[f.code] || f.code}.</strong> {f.related ? `${f.related.organizationName}, ${f.related.branchName} (${f.related.address}), ${f.related.status}.` : f.detail}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="card" style={{ marginBottom: 14 }}>
+                <h3 style={{ marginTop: 0 }}>New branch</h3>
+                <KV rows={[
+                  ["Name", req.data.branch.name],
+                  ["Phone", req.data.branch.phone],
+                  ["Address", [req.data.branch.fullAddress, req.data.branch.city, req.data.branch.province].filter(Boolean).join(", ")],
+                  ["Map pin", req.data.branch.location ? <a href={`https://www.google.com/maps?q=${req.data.branch.location.latitude},${req.data.branch.location.longitude}`} target="_blank" rel="noreferrer">{req.data.branch.location.latitude}, {req.data.branch.location.longitude} <Icon name="external" size={12} /></a> : ""],
+                  ["Hours", req.data.branch.open24h ? "Open 24 hours" : `${hhmm(req.data.branch.openMinutes)} to ${hhmm(req.data.branch.closeMinutes)}`],
+                  ["Days", DAYS.filter((x) => (req.data.branch.operatingDays || []).includes(x)).join(", ")],
+                ]} />
+              </div>
+              <div className="card" style={{ marginBottom: 14 }}>
+                <h3 style={{ marginTop: 0 }}>Licence</h3>
+                <KV rows={[
+                  ["Number", <span className="num">{req.data.licence?.number}</span>],
+                  ["Issue date", fmtDate(req.data.licence?.issueDate)],
+                  ["Expiry date", fmtDate(req.data.licence?.expiryDate)],
+                ]} />
+              </div>
+            </>
+          )}
           {transfer && (
             <div className="card" style={{ marginBottom: 14 }}>
               <h3 style={{ marginTop: 0 }}>New owner</h3>
@@ -211,12 +252,15 @@ function ApproveModal({ open, req, busy, onClose, onSubmit }: { open: boolean; r
   const [reference, setReference] = useState("");
   const [ticked, setTicked] = useState(false);
   useEffect(() => { if (open) { setMethod(""); setReference(""); setTicked(false); } }, [open]);
-  const renewal = req.type === "licence_renewal";
-  const ready = renewal ? !!method && ticked : ticked;
+  const [located, setLocated] = useState(false);
+  useEffect(() => { if (open) setLocated(false); }, [open]);
+  const branch = req.type === "new_branch";
+  const renewal = req.type === "licence_renewal" || branch;
+  const ready = renewal ? !!method && ticked && (!branch || located) : ticked;
   return (
-    <Modal open={open} title={renewal ? "Approve the licence renewal" : "Approve the ownership transfer"} onClose={onClose}
+    <Modal open={open} title={branch ? "Approve the new branch" : renewal ? "Approve the licence renewal" : "Approve the ownership transfer"} onClose={onClose}
       footer={<><button className="btn btn-outline" onClick={onClose}>Cancel</button>
-        <button className="btn btn-primary" disabled={!ready || busy} onClick={() => onSubmit(renewal ? { method, reference, documentMatches: true } : { identityVerified: true })}>{busy ? "Saving…" : "Approve"}</button></>}>
+        <button className="btn btn-primary" disabled={!ready || busy} onClick={() => onSubmit(branch ? { method, reference, documentMatches: true, locationVerified: true } : renewal ? { method, reference, documentMatches: true } : { identityVerified: true })}>{busy ? "Saving…" : "Approve"}</button></>}>
       {renewal ? (
         <div style={{ display: "grid", gap: 12 }}>
           <Field label="How was the renewed licence confirmed?">
@@ -224,7 +268,8 @@ function ApproveModal({ open, req, busy, onClose, onSubmit }: { open: boolean; r
           </Field>
           <Field label="Reference (optional)"><input className="input" maxLength={120} value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
           <label className="row" style={{ gap: 8, fontSize: 13.5 }}><input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} />The uploaded copy matches the number and dates</label>
-          <div className="faint" style={{ fontSize: 12 }}>A blood bank suspended only because its licence expired becomes active again.</div>
+          {branch && <label className="row" style={{ gap: 8, fontSize: 13.5 }}><input type="checkbox" checked={located} onChange={(e) => setLocated(e.target.checked)} />The address and map pin match the licensed premises</label>}
+          <div className="faint" style={{ fontSize: 12 }}>{branch ? "The branch becomes active and gets its own public listing." : "A blood bank suspended only because its licence expired becomes active again."}</div>
         </div>
       ) : (
         <div style={{ display: "grid", gap: 12 }}>
