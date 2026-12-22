@@ -19,9 +19,10 @@ export const NAV: NavGroup[] = [
     { label: "Donors", to: "/donors", icon: "drop", perm: "view_donors_requests", keywords: "blood donors suspend flag" },
     { label: "Blood requests", to: "/requests", icon: "heart", perm: "view_donors_requests", badge: "staleRequests", keywords: "emergency seeker" },
     { label: "Verification queue", to: "/verification", icon: "shieldcheck", perm: "approve_verification", badge: "pendingVerification", keywords: "approve reject organisations" },
-    { label: "Blood bank applications", to: "/organization-applications", icon: "drop", perm: "approve_verification", keywords: "verify pbta licence video call approve reject corrections organization applications" },
+    { label: "Organization applications", to: "/organization-applications", icon: "drop", perm: "approve_verification", keywords: "blood bank ambulance rescue 1122 verify pbta licence video call approve reject corrections organization applications" },
     { label: "Organization requests", to: "/organization-requests", icon: "key", perm: "approve_verification", keywords: "licence renewal ownership transfer owner organization requests" },
     { label: "Verified blood banks", to: "/blood-banks", icon: "drop", perm: "approve_verification", keywords: "blood banks oversight monitoring stock reservations report licence verified organizations" },
+    { label: "Verified ambulance services", to: "/ambulance-services", icon: "truck", perm: "approve_verification", keywords: "ambulance oversight fleet vehicles rescue 1122 registration drivers dispatch trips emergency verified organizations" },
   ]},
   { title: "Directories", items: [
     { label: "Blood banks", to: "/directories/bloodbanks", icon: "drop", perm: "view_donors_requests" },

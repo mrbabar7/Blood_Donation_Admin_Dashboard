@@ -8,7 +8,7 @@ import { fmtDate, timeAgo } from "../ui/format";
 
 // Blood Bank applications waiting for review, being reviewed, and decided (feature F2).
 export type QueueRow = {
-  id: string; status: string; organizationStatus: string | null; name: string; legalName: string; city: string; province: string;
+  id: string; type?: string; status: string; organizationStatus: string | null; name: string; legalName: string; city: string; province: string;
   licenceNumber: string; licenceExpiry: string; submittedAt: string; resubmittedAt: string | null; waitingSince: string;
   flags: string[]; reviewer: string; video: { status: string; scheduledAt: string | null } | null; decidedAt: string | null;
 };
@@ -43,6 +43,8 @@ export const FLAG_LABEL: Record<string, string> = {
   LEGACY_LISTING_MATCH: "Matches another account's old listing",
 };
 
+export const ORG_TYPE_LABEL: Record<string, string> = { bloodbank: "Blood bank", ambulance: "Ambulance service", hospital: "Hospital" };
+
 const daysSince = (iso?: string | null) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : 0);
 
 export default function OrganizationApplications() {
@@ -50,9 +52,10 @@ export default function OrganizationApplications() {
   const [params, setParams] = useSearchParams();
   const tab = (params.get("tab") as Tab) || "new";
   const [q, setQ] = useState("");
+  const [type, setType] = useState("");
   const [page, setPage] = useState(1);
   const dq = useDebounced(q, 300);
-  const load = useLoad<Data>(() => adminApi.orgApps({ tab, q: dq, page }).then((r) => r.data), [tab, dq, page]);
+  const load = useLoad<Data>(() => adminApi.orgApps({ tab, q: dq, type: type || undefined, page }).then((r) => r.data), [tab, dq, type, page]);
   useLiveRefresh("verification", load.reload);
 
   const counts = load.data?.counts || {};
@@ -63,8 +66,8 @@ export default function OrganizationApplications() {
   return (
     <div>
       <PageHeader
-        title="Blood bank applications"
-        subtitle="Check each application, hold the video verification call, then approve, reject or ask for corrections. Only verified blood banks go live."
+        title="Organization applications"
+        subtitle="Blood banks and ambulance services. Check each application, hold the video verification call, then approve, reject or ask for corrections. Only verified organizations go live."
       />
       <Tabs<Tab>
         value={tab}
@@ -73,6 +76,11 @@ export default function OrganizationApplications() {
       />
       <div className="toolbar" style={{ marginTop: 14 }}>
         <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Search name, licence number or city" width={320} />
+        <select className="select" style={{ width: 200 }} value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} aria-label="Type">
+          <option value="">All types</option>
+          <option value="bloodbank">Blood banks</option>
+          <option value="ambulance">Ambulance services</option>
+        </select>
       </div>
 
       {load.loading && !load.data ? <div className="card"><SkeletonRows rows={5} cols={5} /></div>
@@ -82,7 +90,7 @@ export default function OrganizationApplications() {
           <div className="card card-flush">
             <div className="table-wrap"><table>
               <thead><tr>
-                <th>Blood bank</th><th>City</th><th>PBTA licence</th><th>Status</th>
+                <th>Organization</th><th>City</th><th>Licence</th><th>Status</th>
                 <th>{working ? "Waiting" : "Decided"}</th><th>Reviewer</th>
               </tr></thead>
               <tbody>{items.map((x) => {
@@ -97,7 +105,7 @@ export default function OrganizationApplications() {
                         {x.flags.length > 0 && <span title={x.flags.map((f) => FLAG_LABEL[f] || f).join(", ")} style={{ color: "var(--crimson)", display: "inline-flex" }}><Icon name="alert" size={15} /></span>}
                         {x.resubmittedAt && x.status === "submitted" && <span className="badge badge-teal">Corrected</span>}
                       </div>
-                      {x.legalName !== x.name && <div className="muted" style={{ fontSize: 12.5 }}>{x.legalName}</div>}
+                      <div className="muted" style={{ fontSize: 12.5 }}>{ORG_TYPE_LABEL[x.type || "bloodbank"]}{x.legalName !== x.name ? ` · ${x.legalName}` : ""}</div>
                     </td>
                     <td>{x.city}</td>
                     <td><span className="num">{x.licenceNumber}</span><div className="faint" style={{ fontSize: 12 }}>Expires {fmtDate(x.licenceExpiry)}</div></td>

@@ -8,6 +8,7 @@ import { SupportCallProvider } from "./context/SupportCallContext";
 import { OverlayProvider } from "./ui/overlays";
 // Blood bank applications review (F2). Kept on its own line so it merges cleanly with other work.
 import { OrganizationApplications, OrganizationApplication, OrganizationRequests, OrganizationRequest, BloodBankOversight, BloodBankOversightDetail } from "./lazyPages";
+import { AmbulanceOversight, AmbulanceOversightDetail } from "./lazyPages";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Layout from "./components/Layout";
 import ComingSoon from "./components/ComingSoon";
@@ -44,6 +45,8 @@ export default function App() {
                   <Route path="/organization-requests/:id" element={<OrganizationRequest />} />
                   <Route path="/blood-banks" element={<BloodBankOversight />} />
                   <Route path="/blood-banks/:id" element={<BloodBankOversightDetail />} />
+                  <Route path="/ambulance-services" element={<AmbulanceOversight />} />
+                  <Route path="/ambulance-services/:id" element={<AmbulanceOversightDetail />} />
                   <Route path="/support" element={<SupportInbox />} />
                   <Route path="/calls" element={<SupportCalls />} />
                   <Route path="/chat-monitor" element={<ChatMonitor />} />

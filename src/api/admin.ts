@@ -30,7 +30,7 @@ export const adminApi = {
 
   // Organization applications: review and verification (F2).
   orgAppConfig: () => apiClient.get("/admin/organization-applications/config"),
-  orgApps: (params: { tab?: string; q?: string; city?: string; page?: number; limit?: number }) =>
+  orgApps: (params: { tab?: string; q?: string; city?: string; type?: string; page?: number; limit?: number }) =>
     apiClient.get("/admin/organization-applications", { params }),
   orgApp: (id: string) => apiClient.get(`/admin/organization-applications/${id}`),
   orgAppDocumentLink: (id: string, documentId: string) =>
@@ -52,6 +52,13 @@ export const adminApi = {
   orgOversightReservations: (params: { status?: string; orgId?: string; before?: string; limit?: number }) => apiClient.get("/admin/organization-oversight/reservations", { params }),
   orgOversightReport: (params: { from?: string; to?: string }) => apiClient.get("/admin/organization-oversight/report", { params }),
   orgOversightReportCsv: (params: { from?: string; to?: string }) => apiClient.get("/admin/organization-oversight/report.csv", { params, responseType: "blob" }),
+  // Oversight of verified ambulance services, and the Rescue 1122 check of each vehicle.
+  ambulanceOversight: (params: { status?: string; q?: string; flag?: string; page?: number }) => apiClient.get("/admin/ambulance-oversight", { params }),
+  ambulanceOversightDetail: (orgId: string) => apiClient.get(`/admin/ambulance-oversight/${orgId}`),
+  ambulanceTrips: (params: { status?: string; orgId?: string; before?: string; limit?: number }) => apiClient.get("/admin/ambulance-oversight/trips", { params }),
+  ambulanceVehicles: (params: { status?: string }) => apiClient.get("/admin/ambulance-oversight/vehicles", { params }),
+  verifyAmbulanceVehicle: (vehicleId: string, body: { result: "verified" | "rejected"; method?: string; note?: string; revision?: number }) =>
+    apiClient.post(`/admin/ambulance-oversight/vehicles/${vehicleId}/verify`, body),
   approveVerification: (type: string, id: string) => apiClient.post(`/admin/verification-queue/${type}/${id}/approve`),
   rejectVerification: (type: string, id: string, reason?: string) =>
     apiClient.post(`/admin/verification-queue/${type}/${id}/reject`, { reason }),

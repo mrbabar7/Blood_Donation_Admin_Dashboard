@@ -82,7 +82,7 @@ export default function DirectoryManagement() {
         <div className="card" style={{ marginBottom: 14 }}>
           <div className="row" style={{ gap: 8, alignItems: "flex-start" }}><Icon name="info" size={16} />
             <div style={{ fontSize: 13.5 }}>
-              Only blood banks approved in <Link to="/organization-applications">Blood bank applications</Link> are shown in the app and take reservations.
+              Only blood banks approved in <Link to="/organization-applications">Organization applications</Link> are shown in the app and take reservations.
               Listings from the old form stay hidden until the owner registers again; they can't be verified here. Suspend or reinstate a verified blood bank from its application.
             </div>
           </div>

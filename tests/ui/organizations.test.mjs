@@ -250,3 +250,52 @@ test("verified blood banks: flags, detail and report", async () => {
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("ambulance services: flags, vehicle check needs a Rescue 1122 method, detail hides private data", async () => {
+  const trips = { requests: 6, completed: 4, declined: 1, expired: 1, cancelled: 0, open: 1, waiting: 0, medianAnswerMinutes: 3 };
+  const vehicle = {
+    id: "v1", branchId: "b1", branchName: "Main", plate: "LES-101", kind: "bls", equipment: ["oxygen"], status: "off_duty", dispatchBlock: "NOT_CHECKED", revision: 2,
+    registration: { number: "R1122/101", expiryDate: "2027-06-01", daysLeft: 160 }, verification: { status: "unverified", note: "" },
+    city: "Lahore", organization: { id: "o2", name: "Rapid Response", status: "verified" }, addedAt: "2026-12-22T09:00:00Z",
+  };
+  const { page, errors, posts } = await open("/ambulance-services", {
+    routes: {
+      "GET /admin/ambulance-oversight/vehicles": () => ({ success: true, items: [vehicle], methods: ["pes_phone", "pes_letter", "pes_office_visit"] }),
+      "POST /admin/ambulance-oversight/vehicles/v1/verify": () => ({ success: true, vehicle: { ...vehicle, verification: { status: "verified", note: "" } } }),
+      "GET /admin/ambulance-oversight/o2": () => ({
+        success: true,
+        organization: { id: "o2", applicationId: "a2", name: "Rapid Response", legalName: "Rapid Response Ambulance Trust", registrationNumber: "TR-9", province: "Punjab", status: "verified", verifiedAt: "2026-12-01T00:00:00Z", suspension: null },
+        flags: [{ code: "VEHICLES_UNCHECKED", severity: "warning", data: { count: 1 } }],
+        stations: [{ id: "b1", name: "Main", city: "Lahore", phone: "042", isMain: true, status: "active", licence: { number: "PES/1", expiryDate: "2027-05-01", daysLeft: 130 }, listed: true, vehicles: 1 }],
+        vehicles: [vehicle],
+        team: [{ name: "Bilal", role: "driver", since: "2026-12-02T00:00:00Z", driver: { licenceExpiry: "2028-01-01", onDuty: true, block: "" } }],
+        fleet: { vehicles: 1, ready: 0, unchecked: 1, drivers: 1, driversOnDuty: 1 }, trips,
+        recentTrips: [{ id: "t1", organizationId: "o2", serviceName: "Rapid Response", station: "Main", status: "expired", condition: "cardiac", need: "any", vehicle: "", createdAt: "2026-12-22T08:00:00Z", answeredAt: null, endedAt: null, answerMinutes: null, declineReason: "", cancelledBy: "" }],
+        requests: [], activity: [],
+      }),
+      "GET /admin/ambulance-oversight": () => ({
+        success: true, total: 1, page: 1, limit: 50, totals: { organizations: 1, suspended: 0, needsAttention: 1, vehiclesToCheck: 1, openTrips: 1 },
+        items: [{ id: "o2", applicationId: "a2", name: "Rapid Response", legalName: "Rapid Response Ambulance Trust", province: "Punjab", status: "verified", verifiedAt: "2026-12-01T00:00:00Z", stations: 1, listed: 1, team: 3, licenceDaysLeft: 130, vehicles: 1, ready: 0, unchecked: 1, drivers: 1, driversOnDuty: 1, trips,
+          flags: [{ code: "VEHICLES_UNCHECKED", severity: "warning", data: { count: 1 } }, { code: "NO_VEHICLE_READY", severity: "warning", data: {} }] }],
+      }),
+    },
+  });
+  await page.locator(".badge", { hasText: "1 vehicle waiting for our check" }).waitFor();
+  await page.locator(".badge", { hasText: "No vehicle ready" }).waitFor();
+  await page.goto(`${base}/ambulance-services?tab=vehicles`);
+  await page.getByText("LES-101").waitFor();
+  await page.getByRole("button", { name: "Confirm" }).click();
+  assert.equal(posts.filter((p) => p.path.endsWith("/verify")).length, 0, "no method, no request");
+  await page.getByLabel("How it was confirmed").selectOption("pes_phone");
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await page.waitForFunction(() => true);
+  await new Promise((r) => setTimeout(r, 300));
+  const sent = posts.find((p) => p.path.endsWith("/vehicles/v1/verify"));
+  assert.deepEqual({ result: sent.body.result, method: sent.body.method, revision: sent.body.revision }, { result: "verified", method: "pes_phone", revision: 2 });
+  await page.goto(`${base}/ambulance-services/o2`);
+  await page.getByText("Chest pain or heart").waitFor();
+  await page.getByText("Waiting for our check").first().waitFor();
+  assert.ok(await page.getByRole("link", { name: "Application, suspend or reinstate" }).isVisible());
+  assert.deepEqual(errors, []);
+  await page.close();
+});

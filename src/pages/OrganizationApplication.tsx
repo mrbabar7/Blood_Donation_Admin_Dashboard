@@ -7,7 +7,7 @@ import Icon from "../ui/Icon";
 import { Empty, Field, PageHeader, SkeletonRows, useLoad } from "../ui/kit";
 import { Modal, useConfirm, useToast } from "../ui/overlays";
 import { errMsg, fmtDate, timeAgo } from "../ui/format";
-import { FLAG_LABEL, STATUS_BADGE } from "./OrganizationApplications";
+import { FLAG_LABEL, ORG_TYPE_LABEL, STATUS_BADGE } from "./OrganizationApplications";
 
 // One Blood Bank application: everything the applicant sent, the reviewer's checks, the
 // video verification call and the decision (feature F2). The server enforces every rule;
@@ -20,7 +20,7 @@ type Video = {
 };
 type Doc = { id: string; kind: string; status: string; mimeType: string; bytes: number; originalName?: string; uploadedAt: string; endedAt?: string | null };
 type App = {
-  id: string; status: string; revision: number;
+  id: string; type?: string; status: string; revision: number;
   organization: Record<string, string> & { legalFormLabel: string };
   branch: Record<string, any>;
   representative: { fullName: string; designation: string; cnic: string; isOwner: boolean | null };
@@ -45,6 +45,7 @@ type Listing = { id: string; name: string; address: string; phone: string; creat
 type Config = {
   checks: { key: string; label: string; help: string; needsMethod: boolean }[];
   pbtaMethods: { key: string; label: string }[];
+  methodsByAuthority?: Record<string, { key: string; label: string }[]>;
   videoMethods: { key: string; label: string }[];
   videoConfirmations: { key: string; label: string }[];
   rejectionReasons: { key: string; label: string }[];
@@ -146,6 +147,7 @@ export default function OrganizationApplication() {
   const org = app.organizationRecord;
   const suspended = org?.status === "suspended";
   const name = app.organization.tradingName || app.organization.legalName;
+  const kind = ORG_TYPE_LABEL[app.type || "bloodbank"] || "Organization";
   const b = app.branch;
   const current = app.documents.filter((d) => d.status === "current");
   const earlier = app.documents.filter((d) => d.status !== "current");
@@ -156,10 +158,10 @@ export default function OrganizationApplication() {
 
   return (
     <div>
-      <div style={{ marginBottom: 8 }}><Link to="/organization-applications" className="muted" style={{ fontSize: 13 }}>← Blood bank applications</Link></div>
+      <div style={{ marginBottom: 8 }}><Link to="/organization-applications" className="muted" style={{ fontSize: 13 }}>← Organization applications</Link></div>
       <PageHeader
         title={name}
-        subtitle={`Blood bank · ${b.city}, ${b.province} · submitted ${fmtDate(app.submittedAt)}${app.resubmittedAt ? `, corrected ${fmtDate(app.resubmittedAt)}` : ""}`}
+        subtitle={`${kind} · ${b.city}, ${b.province} · submitted ${fmtDate(app.submittedAt)}${app.resubmittedAt ? `, corrected ${fmtDate(app.resubmittedAt)}` : ""}`}
         actions={
           <div className="row" style={{ gap: 8 }}>
             <span className={`badge ${suspended ? "badge-coral" : badge.cls}`}>{suspended ? "Suspended" : badge.label}</span>
@@ -178,7 +180,7 @@ export default function OrganizationApplication() {
             <div style={{ fontSize: 13.5, flex: 1 }}><strong>Approval proposed by {approval.requestedByName}</strong> {fmtDate(approval.requestedAt, true)}. A different admin must confirm it. Any change to the review withdraws the proposal.</div>
             {!proposedByMe && (
               <button className="btn btn-primary btn-sm" disabled={!!busy || app.approvalBlockers.length > 0}
-                onClick={async () => { if (await confirm({ title: `Confirm approval of ${name}?`, message: `${approval.requestedByName} checked this application. Confirming makes it a verified blood bank and notifies the owner.`, confirmLabel: "Confirm approval" })) act("approve/confirm", {}, "Approved"); }}>
+                onClick={async () => { if (await confirm({ title: `Confirm approval of ${name}?`, message: `${approval.requestedByName} checked this application. Confirming makes it a verified ${kind.toLowerCase()} and notifies the owner.`, confirmLabel: "Confirm approval" })) act("approve/confirm", {}, "Approved"); }}>
                 <Icon name="check" size={14} />Confirm approval
               </button>
             )}
@@ -210,7 +212,7 @@ export default function OrganizationApplication() {
       )}
       {app.status === "approved" && org && (
         <Section
-          title={suspended ? "Suspended" : "Verified blood bank"}
+          title={suspended ? "Suspended" : `Verified ${kind.toLowerCase()}`}
           actions={ownerLeft
             ? <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => setModal("transfer")}>Start ownership transfer</button>
             : suspended
@@ -293,7 +295,7 @@ export default function OrganizationApplication() {
         <div>
           <Section title="Checks">
             {!config ? <SkeletonRows rows={3} cols={1} /> : config.checks.filter((c) => app.requiredChecks.includes(c.key)).map((c) => (
-              <CheckRow key={c.key} def={c} value={app.review.checks[c.key] || {}} methods={config.pbtaMethods} editable={mine} busy={busy === `check:${c.key}`}
+              <CheckRow key={c.key} def={c} value={app.review.checks[c.key] || {}} methods={(app.licence.authority && config.methodsByAuthority?.[app.licence.authority.code]) || config.pbtaMethods} editable={mine} busy={busy === `check:${c.key}`}
                 onSave={(body) => run(`check:${c.key}`, () => adminApi.orgAppCheck(app.id, c.key, { revision: app.revision, ...body }))} />
             ))}
           </Section>
@@ -327,7 +329,7 @@ export default function OrganizationApplication() {
                     const two = app.twoPersonApproval;
                     if (await confirm({
                       title: two ? `Propose approving ${name}?` : `Approve ${name}?`,
-                      message: two ? "A different admin must confirm before it becomes verified. Any change you make after this withdraws the proposal." : "It becomes a verified blood bank and the owner is notified. This is recorded in the audit log.",
+                      message: two ? "A different admin must confirm before it becomes verified. Any change you make after this withdraws the proposal." : `It becomes a verified ${kind.toLowerCase()} and the owner is notified. This is recorded in the audit log.`,
                       confirmLabel: two ? "Propose approval" : "Approve",
                     })) act("approve", {}, two ? "Proposed; waiting for a second admin" : "Approved");
                   }}>
@@ -359,7 +361,7 @@ export default function OrganizationApplication() {
         onSubmit={async (items, message) => { if (await act("corrections", { items, message }, "Sent back to the applicant")) setModal(""); }} />}
       {config && <RejectModal open={modal === "reject"} config={config} busy={busy === "reject"} onClose={() => setModal("")}
         onSubmit={async (reasons, note) => { if (await act("reject", { reasons, note }, "Application rejected")) setModal(""); }} />}
-      {config && <ScheduleModal open={modal === "schedule"} config={config} busy={busy === "video"} onClose={() => setModal("")}
+      {config && <ScheduleModal authority={app.licence.authority?.code} open={modal === "schedule"} config={config} busy={busy === "video"} onClose={() => setModal("")}
         onSubmit={async (body) => { if (await act("video", body, "Call scheduled; the applicant was notified")) setModal(""); }} />}
       {org && <TransferModal open={modal === "transfer"} busy={busy === "transfer"} onClose={() => setModal("")}
         onSubmit={async (body) => {
@@ -467,13 +469,13 @@ function RejectModal({ open, config, busy, onClose, onSubmit }: {
   );
 }
 
-function ScheduleModal({ open, config, busy, onClose, onSubmit }: {
-  open: boolean; config: Config; busy: boolean; onClose: () => void; onSubmit: (body: Record<string, unknown>) => void;
+function ScheduleModal({ open, config, busy, onClose, onSubmit, authority }: {
+  authority?: string; open: boolean; config: Config; busy: boolean; onClose: () => void; onSubmit: (body: Record<string, unknown>) => void;
 }) {
   const [when, setWhen] = useState("");
   const [method, setMethod] = useState("google_meet");
   const [link, setLink] = useState("");
-  const [instructions, setInstructions] = useState("Please join from the branch with your original CNIC and PBTA licence.");
+  const [instructions, setInstructions] = useState(`Please join from the ${authority === "PES" ? "station" : "branch"} with your original CNIC and ${authority === "PES" ? "Rescue 1122 registration" : "PBTA licence"}.`);
   useEffect(() => { if (open) { setWhen(""); setLink(""); } }, [open]);
   const ready = !!when && (method === "whatsapp_video" || /^https:\/\//.test(link));
   return (
