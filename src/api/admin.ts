@@ -182,6 +182,7 @@ export const adminApi = {
   getChatRules: () => apiClient.get("/admin/chat-rules"),
   updateChatRules: (payload: Record<string, any>) => apiClient.put("/admin/chat-rules", payload),
   chatStats: () => apiClient.get("/admin/chat-stats"),
+  chatImage: (messageId: string) => apiClient.get(`/admin/chat-images/${messageId}`, { responseType: "blob" }),
   serviceChatReports: (params: { status?: string; page?: number }) => apiClient.get("/admin/service-chat-reports", { params }),
   serviceChatReport: (id: string) => apiClient.get(`/admin/service-chat-reports/${id}`),
   resolveServiceChatReport: (id: string, payload: { action: string; hours?: number; note?: string }) => apiClient.post(`/admin/service-chat-reports/${id}/resolve`, payload),

@@ -22,6 +22,21 @@ const REASON: Record<string, { label: string; cls: string }> = {
 const SEV: Record<string, string> = { high: "badge-coral", medium: "badge-amber", low: "badge-muted" };
 const imgSrc = (u?: string) => (u && u.startsWith("/") ? `${API_URL}${u}` : u);
 
+/** A private donor and seeker chat photo, fetched with the admin's session (monitor_chats) and shown from memory. */
+function PrivateChatPhoto({ messageId }: { messageId: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let url: string | null = null;
+    let live = true;
+    adminApi.chatImage(messageId).then((r) => { if (!live) return; url = URL.createObjectURL(r.data as Blob); setSrc(url); }).catch(() => live && setFailed(true));
+    return () => { live = false; if (url) URL.revokeObjectURL(url); };
+  }, [messageId]);
+  if (failed) return <em className="faint">Photo unavailable</em>;
+  if (!src) return <span className="faint">Loading photo…</span>;
+  return <img src={src} alt="" style={{ maxWidth: "100%", borderRadius: 8, display: "block", marginBottom: 6 }} />;
+}
+
 type TabKey = "flags" | "chats" | "rules" | "services";
 
 export default function ChatMonitor() {
@@ -267,7 +282,7 @@ function ThreadDrawer({ requestId, onClose, onChanged }: { requestId: string | n
                       <div className={`bubble ${mine ? "in" : "out"}`} style={f ? { outline: "2px solid var(--amber)" } : undefined}>
                         {m.deletedForEveryone ? <em style={{ opacity: 0.7 }}>Message removed</em> : (
                           <>
-                            {m.image && <img loading="lazy" decoding="async" src={imgSrc(typeof m.image === "string" ? m.image : m.image?.url)} alt="" style={{ maxWidth: "100%", borderRadius: 8, display: "block", marginBottom: m.text ? 6 : 0 }} />}
+                            {m.image && typeof m.image !== "string" && String(m.image.url || "").startsWith("/chat/") ? <PrivateChatPhoto messageId={String(m._id)} /> : m.image && <img loading="lazy" decoding="async" src={imgSrc(typeof m.image === "string" ? m.image : m.image?.url)} alt="" style={{ maxWidth: "100%", borderRadius: 8, display: "block", marginBottom: m.text ? 6 : 0 }} />}
                             {m.location && <div><Icon name="pin" size={13} /> Shared a location</div>}
                             {m.text}
                           </>
