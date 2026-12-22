@@ -11,7 +11,7 @@ import Layout from "./components/Layout";
 import ComingSoon from "./components/ComingSoon";
 import PageFallback from "./components/PageFallback";
 
-import { Login, Dashboard, Users, Donors, DonorDetail, BloodRequests, RequestDetail, VerificationQueue, RegionsCities, DirectoryManagement, SupportInbox, SupportCalls, ChatMonitor, Analytics, Broadcasts, ContentHub, AppControl, AuditLogPage, TeamRoles, Settings, SeoOverview, PageMetaEditor, TechnicalSeo, RedirectsPage, SecurityCenter, Privacy, FraudAbuse, PlatformHealth, Backups, Notifications, EmailCenter, Community } from "./lazyPages";
+import { Login, Dashboard, Users, Donors, DonorDetail, BloodRequests, RequestDetail, VerificationQueue, OrganizationApplications, OrganizationApplication, RegionsCities, DirectoryManagement, SupportInbox, SupportCalls, ChatMonitor, Analytics, Broadcasts, ContentHub, AppControl, AuditLogPage, TeamRoles, Settings, SeoOverview, PageMetaEditor, TechnicalSeo, RedirectsPage, SecurityCenter, Privacy, FraudAbuse, PlatformHealth, Backups, Notifications, EmailCenter, Community } from "./lazyPages";
 
 export default function App() {
   return (
@@ -34,6 +34,8 @@ export default function App() {
                   <Route path="/requests" element={<BloodRequests />} />
                   <Route path="/requests/:id" element={<RequestDetail />} />
                   <Route path="/verification" element={<VerificationQueue />} />
+                  <Route path="/organization-applications" element={<OrganizationApplications />} />
+                  <Route path="/organization-applications/:id" element={<OrganizationApplication />} />
                   <Route path="/regions" element={<RegionsCities />} />
                   <Route path="/directories/:type" element={<DirectoryManagement />} />
                   <Route path="/support" element={<SupportInbox />} />

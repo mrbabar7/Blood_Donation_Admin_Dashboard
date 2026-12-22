@@ -19,6 +19,7 @@ export const NAV: NavGroup[] = [
     { label: "Donors", to: "/donors", icon: "drop", perm: "view_donors_requests", keywords: "blood donors suspend flag" },
     { label: "Blood requests", to: "/requests", icon: "heart", perm: "view_donors_requests", badge: "staleRequests", keywords: "emergency seeker" },
     { label: "Verification queue", to: "/verification", icon: "shieldcheck", perm: "approve_verification", badge: "pendingVerification", keywords: "approve reject organisations" },
+    { label: "Blood bank applications", to: "/organization-applications", icon: "drop", perm: "approve_verification", keywords: "verify pbta licence video call approve reject corrections organization applications" },
   ]},
   { title: "Directories", items: [
     { label: "Blood banks", to: "/directories/bloodbanks", icon: "drop", perm: "view_donors_requests" },

@@ -27,6 +27,18 @@ export const adminApi = {
   rebroadcastRequest: (id: string) => apiClient.post(`/admin/requests/${id}/rebroadcast`),
 
   verificationQueue: () => apiClient.get("/admin/verification-queue"),
+
+  // Organization applications: review and verification (F2).
+  orgAppConfig: () => apiClient.get("/admin/organization-applications/config"),
+  orgApps: (params: { tab?: string; q?: string; city?: string; page?: number; limit?: number }) =>
+    apiClient.get("/admin/organization-applications", { params }),
+  orgApp: (id: string) => apiClient.get(`/admin/organization-applications/${id}`),
+  orgAppDocumentLink: (id: string, documentId: string) =>
+    apiClient.get(`/admin/organization-applications/${id}/documents/${documentId}/link`),
+  orgAppAction: (id: string, action: "claim" | "release" | "approve" | "reject" | "corrections" | "video" | "video/outcome" | "suspend" | "reinstate", body: Record<string, unknown> = {}) =>
+    apiClient.post(`/admin/organization-applications/${id}/${action}`, body),
+  orgAppCheck: (id: string, check: string, body: Record<string, unknown>) =>
+    apiClient.put(`/admin/organization-applications/${id}/checks/${check}`, body),
   approveVerification: (type: string, id: string) => apiClient.post(`/admin/verification-queue/${type}/${id}/approve`),
   rejectVerification: (type: string, id: string, reason?: string) =>
     apiClient.post(`/admin/verification-queue/${type}/${id}/reject`, { reason }),
