@@ -18,6 +18,7 @@ export const NAV: NavGroup[] = [
     { label: "Users", to: "/users", icon: "users", perm: "view_donors_requests", keywords: "accounts seekers donors ban" },
     { label: "Donors", to: "/donors", icon: "drop", perm: "view_donors_requests", keywords: "blood donors suspend flag" },
     { label: "Blood requests", to: "/requests", icon: "heart", perm: "view_donors_requests", badge: "staleRequests", keywords: "emergency seeker" },
+    { label: "Request cases", to: "/cases", icon: "alert", perm: "handle_cases", keywords: "needs attention failure appeal evidence restriction outcome admin review" },
     { label: "Verification queue", to: "/verification", icon: "shieldcheck", perm: "approve_verification", badge: "pendingVerification", keywords: "approve reject organisations" },
   ]},
   { title: "Directories", items: [

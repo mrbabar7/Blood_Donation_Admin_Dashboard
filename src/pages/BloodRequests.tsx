@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import LifecycleRequestsPanel from "../components/LifecycleRequestsPanel";
 import { adminApi } from "../api/admin";
 import { useLiveRefresh } from "../context/useLiveRefresh";
 import StatusBadge from "../components/StatusBadge";
@@ -20,7 +21,29 @@ const TABS: { key: Tab; label: string; hint: string }[] = [
   { key: "expired", label: "Expired", hint: "Requests that got no answer in time. They are kept in history." },
 ];
 
+// Two engines run side by side during Phase 1: the current requests (unchanged) and
+// the new Request Lifecycle cards (read-only monitoring, Step 9).
+type Engine = "legacy" | "v2";
+
 export default function BloodRequests() {
+  const [params, setParams] = useSearchParams();
+  const engine: Engine = params.get("engine") === "v2" ? "v2" : "legacy";
+  const setEngine = (e: Engine) => setParams(e === "v2" ? { engine: "v2" } : {}, { replace: true });
+  const engineSwitch = (
+    <Segmented<Engine> value={engine} onChange={setEngine} items={[{ key: "legacy", label: "Current requests" }, { key: "v2", label: "New lifecycle" }]} />
+  );
+  if (engine === "v2") {
+    return (
+      <div>
+        <PageHeader title="Blood requests" subtitle="New request lifecycle: every card with its exact status, stage and deadline (read-only)." actions={engineSwitch} />
+        <LifecycleRequestsPanel />
+      </div>
+    );
+  }
+  return <LegacyBloodRequests engineSwitch={engineSwitch} />;
+}
+
+function LegacyBloodRequests({ engineSwitch }: { engineSwitch: React.ReactNode }) {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>("live");
   const [page, setPage] = useState(1);
@@ -33,12 +56,12 @@ export default function BloodRequests() {
   return (
     <div>
       <PageHeader title="Blood requests" subtitle="Every request on the platform, updating live as donors respond."
-        actions={<ExportButton<Req> filename={`requests-${tab}`} disabled={!d || d.pagination.total === 0}
+        actions={<>{engineSwitch}<ExportButton<Req> filename={`requests-${tab}`} disabled={!d || d.pagination.total === 0}
           columns={[
             { header: "Request ID", get: (r) => r._id }, { header: "Blood group", get: (r) => r.requestedBloodType }, { header: "Seeker", get: (r) => r.seekerName },
             { header: "City", get: (r) => r.seekerLocation?.city }, { header: "Donor", get: (r) => r.donorId?.fullName }, { header: "Status", get: (r) => r.status }, { header: "Created", get: (r) => r.createdAt },
           ]}
-          fetchPage={(p) => adminApi.listRequests({ status: tab, page: p, limit: 100 }).then((r) => ({ rows: r.data.requests as Req[], totalPages: r.data.pagination.totalPages }))} />} />
+          fetchPage={(p) => adminApi.listRequests({ status: tab, page: p, limit: 100 }).then((r) => ({ rows: r.data.requests as Req[], totalPages: r.data.pagination.totalPages }))} /></>} />
 
       <div className="toolbar">
         <Segmented<Tab> value={tab} onChange={setTab} items={TABS.map((t) => ({ key: t.key, label: t.label }))} />

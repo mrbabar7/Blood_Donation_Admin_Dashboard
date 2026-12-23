@@ -25,6 +25,36 @@ export const adminApi = {
     apiClient.get("/admin/requests", { params }),
   getRequest: (id: string) => apiClient.get(`/admin/requests/${id}`),
   rebroadcastRequest: (id: string) => apiClient.post(`/admin/requests/${id}/rebroadcast`),
+  // New Request Lifecycle monitoring (read-only, Phase 1 Step 9)
+  listV2Requests: (params: { filter?: string; method?: string; page?: number; limit?: number }) =>
+    apiClient.get("/admin/v2/requests", { params }),
+  getV2Request: (id: string) => apiClient.get(`/admin/v2/requests/${id}`),
+  v2Counters: () => apiClient.get("/admin/v2/counters"),
+  // Needs Attention cases, appeals, evidence and restrictions (FD 13)
+  listCases: (params: { view?: string; page?: number; limit?: number }) => apiClient.get("/admin/v2/cases", { params }),
+  getCase: (id: string) => apiClient.get(`/admin/v2/cases/${id}`),
+  assignCase: (id: string, adminId?: string) => apiClient.post(`/admin/v2/cases/${id}/assign`, adminId ? { adminId } : {}),
+  logCaseContact: (id: string, payload: { party: string; method: string; result: string; note?: string }) =>
+    apiClient.post(`/admin/v2/cases/${id}/contacts`, payload),
+  addCaseEvidence: (id: string, file: File, note: string, tier: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("note", note);
+    if (tier) form.append("tier", tier);
+    return apiClient.post(`/admin/v2/cases/${id}/evidence`, form);
+  },
+  setEvidenceTier: (id: string, evidenceId: string, tier: string | null) =>
+    apiClient.patch(`/admin/v2/cases/${id}/evidence/${evidenceId}`, { tier }),
+  openEvidence: (id: string, evidenceId: string) => apiClient.post(`/admin/v2/cases/${id}/evidence/${evidenceId}/open`),
+  decideCase: (id: string, payload: { outcome: string; basis: string; verifiedDonationDate?: string; note?: string; restrict?: string[] }) =>
+    apiClient.post(`/admin/v2/cases/${id}/outcome`, payload),
+  decideCaseAppeal: (id: string, appealId: string, payload: { decision: string; outcome?: string; basis?: string; verifiedDonationDate?: string; note?: string }) =>
+    apiClient.post(`/admin/v2/cases/${id}/appeals/${appealId}/decide`, payload),
+  liftPresumedRest: (id: string) => apiClient.post(`/admin/v2/cases/${id}/lift-presumed-rest`),
+  setCaseLegalHold: (id: string, on: boolean) => apiClient.post(`/admin/v2/cases/${id}/legal-hold`, { on }),
+  listRestrictions: (view: string) => apiClient.get("/admin/v2/restrictions", { params: { view } }),
+  liftRestriction: (id: string, reason: string) => apiClient.post(`/admin/v2/restrictions/${id}/lift`, { reason }),
+  decideRestrictionAppeal: (id: string, decision: "lift" | "uphold") => apiClient.post(`/admin/v2/restrictions/${id}/appeal-decision`, { decision }),
 
   verificationQueue: () => apiClient.get("/admin/verification-queue"),
   approveVerification: (type: string, id: string) => apiClient.post(`/admin/verification-queue/${type}/${id}/approve`),

@@ -17,7 +17,8 @@ type Conv = {
   unreadByAdmin: number; lastMessagePreview?: string; lastMessageAt: string; lastSenderType?: string; waitingSince?: string | null;
   userRole: "donor" | "seeker"; bloodType?: string | null;
 };
-type Msg = { _id: string; senderType: "user" | "admin"; senderName: string; text: string; createdAt: string; isInternalNote?: boolean };
+// kind/cardId: "Report a Problem" tickets from a new-lifecycle request card (Step 9).
+type Msg = { _id: string; senderType: "user" | "admin"; senderName: string; text: string; createdAt: string; isInternalNote?: boolean; kind?: "message" | "problem_report"; cardId?: string | null };
 type Queue = "open" | "mine" | "unassigned" | "urgent" | "unread" | "resolved";
 
 const PRIORITY: Record<string, { label: string; cls: string; color: string }> = {
@@ -493,6 +494,11 @@ function Thread({ userId, thread, userTyping, canned, now, emitTyping, onSent, o
               return (
                 <div key={m._id} style={{ alignSelf: mineMsg ? "flex-end" : "flex-start", maxWidth: "78%", opacity: m._id.startsWith("tmp-") ? 0.6 : 1 }}>
                   <div className={`bubble ${mineMsg ? "out" : "in"}`}>{m.text}</div>
+                  {m.kind === "problem_report" && m.cardId ? (
+                    <Link to={`/requests/v2/${m.cardId}`} className="badge badge-coral" style={{ display: "inline-flex", gap: 4, alignItems: "center", marginTop: 4 }}>
+                      <Icon name="alert" size={11} />Report a Problem · open request #{String(m.cardId).slice(-6).toUpperCase()}
+                    </Link>
+                  ) : null}
                   <div className="faint" style={{ fontSize: 11, marginTop: 2, textAlign: mineMsg ? "right" : "left" }}>{mineMsg ? `${m.senderName} · ` : ""}{clock(m.createdAt)}{m._id.startsWith("tmp-") ? " · sending…" : ""}</div>
                 </div>
               );
