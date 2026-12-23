@@ -9,8 +9,8 @@ import { errMsg } from "../ui/format";
 type QueueItem = { _id: string; name: string; address: string; createdAt: string; orgKind: string; directoryType: string; image?: string };
 type Data = { queue: QueueItem[]; stats: { awaitingReview: number; approvedThisMonth: number } };
 
-const KIND_ICON: Record<string, string> = { hospitals: "hospital", bloodbanks: "drop", ambulances: "truck", ngos: "heart" };
-const KIND_LABEL: Record<string, string> = { hospitals: "Hospitals", bloodbanks: "Blood banks", ambulances: "Ambulances", ngos: "NGOs" };
+const KIND_ICON: Record<string, string> = { hospitals: "hospital", bloodbanks: "drop", ambulances: "truck" };
+const KIND_LABEL: Record<string, string> = { hospitals: "Hospitals", bloodbanks: "Blood banks", ambulances: "Ambulances" };
 const REASONS = ["Couldn't verify this organisation", "Incomplete or unclear details", "Duplicate listing", "Not a blood-related service"];
 const daysAgo = (iso: string) => Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
 
@@ -44,7 +44,7 @@ export default function VerificationQueue() {
 
   return (
     <div>
-      <PageHeader title="Verification queue" subtitle="New hospitals, blood banks, ambulance services and NGOs wait here until someone checks them. New registrations appear instantly." />
+      <PageHeader title="Verification queue" subtitle="New hospitals, blood banks and ambulance services wait here until someone checks them. New registrations appear instantly." />
 
       <div className="grid grid-stack" style={{ gridTemplateColumns: "repeat(3, minmax(0,1fr))", marginBottom: 16 }}>
         <Stat label="Awaiting review" value={load.data ? load.data.stats.awaitingReview : "—"} tone={load.data && load.data.stats.awaitingReview > 0 ? "warn" : undefined} />

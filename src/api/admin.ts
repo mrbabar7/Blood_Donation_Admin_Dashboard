@@ -57,6 +57,42 @@ export const adminApi = {
   decideRestrictionAppeal: (id: string, decision: "lift" | "uphold") => apiClient.post(`/admin/v2/restrictions/${id}/appeal-decision`, { decision }),
 
   verificationQueue: () => apiClient.get("/admin/verification-queue"),
+
+  // Organization applications: review and verification (F2).
+  orgAppConfig: () => apiClient.get("/admin/organization-applications/config"),
+  orgApps: (params: { tab?: string; q?: string; city?: string; type?: string; page?: number; limit?: number }) =>
+    apiClient.get("/admin/organization-applications", { params }),
+  orgApp: (id: string) => apiClient.get(`/admin/organization-applications/${id}`),
+  orgAppDocumentLink: (id: string, documentId: string) =>
+    apiClient.get(`/admin/organization-applications/${id}/documents/${documentId}/link`),
+  orgAppAction: (id: string, action: "claim" | "release" | "approve" | "approve/confirm" | "approve/cancel" | "reject" | "corrections" | "video" | "video/outcome" | "suspend" | "reinstate", body: Record<string, unknown> = {}) =>
+    apiClient.post(`/admin/organization-applications/${id}/${action}`, body),
+  orgAppCheck: (id: string, check: string, body: Record<string, unknown>) =>
+    apiClient.put(`/admin/organization-applications/${id}/checks/${check}`, body),
+  // Licence renewals and ownership transfers (F2).
+  orgRequests: (params: { tab?: string; type?: string; page?: number; limit?: number }) => apiClient.get("/admin/organization-requests", { params }),
+  orgRequest: (id: string) => apiClient.get(`/admin/organization-requests/${id}`),
+  orgRequestFileLink: (id: string, fileId: string) => apiClient.get(`/admin/organization-requests/${id}/files/${fileId}/link`),
+  orgRequestAction: (id: string, action: "approve" | "reject" | "approve/cancel", body: Record<string, unknown> = {}) =>
+    apiClient.post(`/admin/organization-requests/${id}/${action}`, body),
+  startOwnershipTransfer: (orgId: string, body: { contact: string; note: string }) => apiClient.post(`/admin/organizations/${orgId}/ownership-transfer`, body),
+  // Oversight of verified blood banks (F9), read-only.
+  orgOversight: (params: { status?: string; q?: string; flag?: string; page?: number }) => apiClient.get("/admin/organization-oversight", { params }),
+  orgOversightDetail: (orgId: string) => apiClient.get(`/admin/organization-oversight/${orgId}`),
+  orgOversightReservations: (params: { status?: string; orgId?: string; before?: string; limit?: number }) => apiClient.get("/admin/organization-oversight/reservations", { params }),
+  orgOversightReport: (params: { from?: string; to?: string }) => apiClient.get("/admin/organization-oversight/report", { params }),
+  orgOversightReportCsv: (params: { from?: string; to?: string }) => apiClient.get("/admin/organization-oversight/report.csv", { params, responseType: "blob" }),
+  // Oversight of verified ambulance services, and the Rescue 1122 check of each vehicle.
+  ambulanceOversight: (params: { status?: string; q?: string; flag?: string; page?: number }) => apiClient.get("/admin/ambulance-oversight", { params }),
+  ambulanceOversightDetail: (orgId: string) => apiClient.get(`/admin/ambulance-oversight/${orgId}`),
+  ambulanceTrips: (params: { status?: string; orgId?: string; before?: string; limit?: number }) => apiClient.get("/admin/ambulance-oversight/trips", { params }),
+  ambulanceVehicles: (params: { status?: string }) => apiClient.get("/admin/ambulance-oversight/vehicles", { params }),
+  verifyAmbulanceVehicle: (vehicleId: string, body: { result: "verified" | "rejected"; method?: string; note?: string; revision?: number }) =>
+    apiClient.post(`/admin/ambulance-oversight/vehicles/${vehicleId}/verify`, body),
+  // Oversight of verified hospitals and patient requests across them (no patient details).
+  hospitalOversight: (params: { status?: string; q?: string; flag?: string; page?: number }) => apiClient.get("/admin/hospital-oversight", { params }),
+  hospitalOversightDetail: (orgId: string) => apiClient.get(`/admin/hospital-oversight/${orgId}`),
+  hospitalRequests: (params: { status?: string; orgId?: string; before?: string; limit?: number }) => apiClient.get("/admin/hospital-oversight/requests", { params }),
   approveVerification: (type: string, id: string) => apiClient.post(`/admin/verification-queue/${type}/${id}/approve`),
   rejectVerification: (type: string, id: string, reason?: string) =>
     apiClient.post(`/admin/verification-queue/${type}/${id}/reject`, { reason }),
@@ -176,6 +212,10 @@ export const adminApi = {
   getChatRules: () => apiClient.get("/admin/chat-rules"),
   updateChatRules: (payload: Record<string, any>) => apiClient.put("/admin/chat-rules", payload),
   chatStats: () => apiClient.get("/admin/chat-stats"),
+  chatImage: (messageId: string) => apiClient.get(`/admin/chat-images/${messageId}`, { responseType: "blob" }),
+  serviceChatReports: (params: { status?: string; page?: number }) => apiClient.get("/admin/service-chat-reports", { params }),
+  serviceChatReport: (id: string) => apiClient.get(`/admin/service-chat-reports/${id}`),
+  resolveServiceChatReport: (id: string, payload: { action: string; hours?: number; note?: string }) => apiClient.post(`/admin/service-chat-reports/${id}/resolve`, payload),
 
   // ---- Support calls ----
   listSupportCalls: (params: { status?: string; q?: string; mine?: boolean; userId?: string; needsAction?: boolean; page?: number; limit?: number }) => apiClient.get("/admin/support-calls", { params }),

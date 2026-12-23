@@ -20,12 +20,16 @@ export const NAV: NavGroup[] = [
     { label: "Blood requests", to: "/requests", icon: "heart", perm: "view_donors_requests", badge: "staleRequests", keywords: "emergency seeker" },
     { label: "Request cases", to: "/cases", icon: "alert", perm: "handle_cases", keywords: "needs attention failure appeal evidence restriction outcome admin review" },
     { label: "Verification queue", to: "/verification", icon: "shieldcheck", perm: "approve_verification", badge: "pendingVerification", keywords: "approve reject organisations" },
+    { label: "Organization applications", to: "/organization-applications", icon: "drop", perm: "approve_verification", keywords: "blood bank ambulance hospital phc rescue 1122 verify pbta licence video call approve reject corrections organization applications" },
+    { label: "Organization requests", to: "/organization-requests", icon: "key", perm: "approve_verification", keywords: "licence renewal ownership transfer owner organization requests" },
+    { label: "Verified blood banks", to: "/blood-banks", icon: "drop", perm: "approve_verification", keywords: "blood banks oversight monitoring stock reservations report licence verified organizations" },
+    { label: "Verified ambulance services", to: "/ambulance-services", icon: "truck", perm: "approve_verification", keywords: "ambulance oversight fleet vehicles rescue 1122 registration drivers dispatch trips emergency verified organizations" },
+    { label: "Verified hospitals", to: "/hospital-services", icon: "hospital", perm: "approve_verification", keywords: "hospital oversight departments services beds patient requests phc punjab healthcare commission licence verified organizations" },
   ]},
   { title: "Directories", items: [
     { label: "Blood banks", to: "/directories/bloodbanks", icon: "drop", perm: "view_donors_requests" },
     { label: "Hospitals", to: "/directories/hospitals", icon: "hospital", perm: "view_donors_requests" },
     { label: "Ambulances", to: "/directories/ambulances", icon: "truck", perm: "view_donors_requests" },
-    { label: "NGOs & partners", to: "/directories/ngos", icon: "building", perm: "view_donors_requests" },
     { label: "Regions & cities", to: "/regions", icon: "pin", perm: "view_donors_requests", keywords: "provinces districts" },
   ]},
   { title: "Content & reach", items: [

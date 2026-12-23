@@ -42,6 +42,16 @@ export const LifecycleRequestDetail = page([], () => import("./pages/LifecycleRe
 export const LifecycleCases = page(["/cases"], () => import("./pages/LifecycleCases"));
 export const LifecycleCaseDetail = page([], () => import("./pages/LifecycleCaseDetail"));
 export const VerificationQueue = page(["/verification"], () => import("./pages/VerificationQueue"));
+export const OrganizationApplications = page(["/organization-applications"], () => import("./pages/OrganizationApplications"));
+export const OrganizationRequests = page(["/organization-requests"], () => import("./pages/OrganizationRequests"));
+export const OrganizationRequest = page([], () => import("./pages/OrganizationRequest"));
+export const BloodBankOversight = page(["/blood-banks"], () => import("./pages/BloodBankOversight"));
+export const BloodBankOversightDetail = page([], () => import("./pages/BloodBankOversightDetail"));
+export const AmbulanceOversight = page(["/ambulance-services"], () => import("./pages/AmbulanceOversight"));
+export const AmbulanceOversightDetail = page([], () => import("./pages/AmbulanceOversightDetail"));
+export const HospitalOversight = page(["/hospital-services"], () => import("./pages/HospitalOversight"));
+export const HospitalOversightDetail = page([], () => import("./pages/HospitalOversightDetail"));
+export const OrganizationApplication = page([], () => import("./pages/OrganizationApplication"));
 export const RegionsCities = page(["/regions"], () => import("./pages/RegionsCities"));
 export const DirectoryManagement = page([], () => import("./pages/DirectoryManagement"));
 export const SupportInbox = page(["/support"], () => import("./pages/SupportInbox"));

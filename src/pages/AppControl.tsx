@@ -18,7 +18,7 @@ const KNOWN: Record<string, string> = {
   video_calling: "Voice & video call buttons in chat and the call screen.",
   voice_calling: "Voice & video call buttons in chat and the call screen.",
   live_location_search: "“Near me” live-location donor search.",
-  directory_registration: "New organisation registrations (hospitals, banks, NGOs, ambulances).",
+  directory_registration: "New organisation registrations (hospitals, blood banks, ambulances).",
   donor_card_share: "Sharing the digital donor card as an image.",
   map_location_picker: "Map pin picker when posting an emergency request.",
 };
