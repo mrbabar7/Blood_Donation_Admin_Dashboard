@@ -143,6 +143,14 @@ export default function LifecycleCaseDetail() {
 
 type RunFn = (p: () => Promise<unknown>, ok: string) => Promise<boolean>;
 
+/** Where a party's latest account comes from: any of these means they are not silent. */
+function accountFrom(d: Detail, p: Party): string | null {
+  if (d.statements.some((s) => s.role === p)) return "statement";
+  if (d.failure?.reportedBy === p) return "failure report";
+  if (d.failure?.response?.role === p) return "reply to the failure report";
+  return null;
+}
+
 function Accounts({ d }: { d: Detail }) {
   const rows: { title: string; s: Statement }[] = [];
   if (d.failure) {
@@ -158,6 +166,7 @@ function Accounts({ d }: { d: Detail }) {
           <div key={p} style={{ padding: 10, borderRadius: 10, background: "var(--surface-alt)" }}>
             <div className="muted" style={{ fontSize: 12, textTransform: "capitalize" }}>{p}{d.silent.includes(p) ? " · silent" : ""}</div>
             <div style={{ fontWeight: 600 }}>{d.positions[p] ? KIND[d.positions[p]!] : "No account yet"}</div>
+            {accountFrom(d, p) ? <div className="faint" style={{ fontSize: 11.5 }}>From their {accountFrom(d, p)}</div> : null}
           </div>
         ))}
       </div>
@@ -178,7 +187,7 @@ function Contacts({ d, canWork, busy, run }: { d: Detail; canWork: boolean; busy
   return (
     <div className="card">
       <strong>Contact attempts</strong>
-      <div className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>A party with only unanswered attempts and no statement counts as silent. Only a silent party can be restricted.</div>
+      <div className="muted" style={{ fontSize: 12.5, marginTop: 4 }}>A party counts as silent only when every contact attempt went unanswered and they never gave their account. A failure report, a reply to one or a statement is an account. Only a silent party can be restricted.</div>
       <div style={{ marginTop: 10 }}>
         {c.contacts.length === 0 ? <div className="muted" style={{ fontSize: 13 }}>No contact logged yet.</div> : c.contacts.map((x) => (
           <div key={x.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--border)", fontSize: 13 }}>
