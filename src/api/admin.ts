@@ -21,11 +21,7 @@ export const adminApi = {
   suspendDonor: (id: string) => apiClient.post(`/admin/donors/${id}/suspend`),
   reinstateDonor: (id: string) => apiClient.post(`/admin/donors/${id}/reinstate`),
 
-  listRequests: (params: { status?: string; page?: number; limit?: number }) =>
-    apiClient.get("/admin/requests", { params }),
-  getRequest: (id: string) => apiClient.get(`/admin/requests/${id}`),
-  rebroadcastRequest: (id: string) => apiClient.post(`/admin/requests/${id}/rebroadcast`),
-  // New Request Lifecycle monitoring (read-only, Phase 1 Step 9)
+  // Request monitoring (read-only)
   listV2Requests: (params: { filter?: string; method?: string; page?: number; limit?: number }) =>
     apiClient.get("/admin/v2/requests", { params }),
   getV2Request: (id: string) => apiClient.get(`/admin/v2/requests/${id}`),
