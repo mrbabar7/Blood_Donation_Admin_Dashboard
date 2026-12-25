@@ -87,7 +87,7 @@ export default function LifecycleRequestDetail() {
           <div style={{ marginTop: 14 }}>
             {timeline.length === 0 ? <div className="muted" style={{ fontSize: 13 }}>No events recorded.</div> : timeline.map((t, i) => (
               <div key={i} style={{ paddingBottom: 12, marginBottom: 12, borderBottom: i < timeline.length - 1 ? "1px solid var(--border)" : "none" }}>
-                <div style={{ fontSize: 13, fontWeight: 600 }}>{t.text}{t.finalName ? ` → ${t.finalName}` : ""}</div>
+                <div style={{ fontSize: 13, fontWeight: 600 }}>{t.text}{t.finalName && !t.text.includes(t.finalName) ? ` → ${t.finalName}` : ""}</div>
                 <div style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>{when(t)} · {t.actorRole}</div>
               </div>
             ))}
