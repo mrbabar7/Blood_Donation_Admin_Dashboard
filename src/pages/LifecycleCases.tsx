@@ -6,9 +6,10 @@ import Icon from "../ui/Icon";
 import { Empty, PageHeader, Pager, Segmented, SkeletonRows, Stat, Tabs, useLoad } from "../ui/kit";
 import { useConfirm, useToast } from "../ui/overlays";
 import { errMsg, timeAgo } from "../ui/format";
+import { pkt } from "./LifecycleRequestDetail";
 import { V2StatusBadge, type V2Row } from "../components/LifecycleRequestsPanel";
 
-// Needs Attention cases of the new Request Lifecycle (FD 12, 13): the queue, appeals
+// Needs Attention cases of the Request Lifecycle (FD 12, 13): the queue, appeals
 // waiting for a different Admin, and non-cooperation restrictions.
 type View = "open" | "mine" | "unassigned" | "appeals" | "closed";
 type CaseRow = {
@@ -41,7 +42,7 @@ export default function LifecycleCases() {
   const tab = params.get("tab") === "restrictions" ? "restrictions" : "cases";
   return (
     <div>
-      <PageHeader title="Request cases" subtitle="Needs Attention cards of the new request lifecycle: contact the parties, review evidence, record the outcome and decide appeals." />
+      <PageHeader title="Request cases" subtitle="Needs Attention cards: contact the parties, review evidence, record the outcome and decide appeals." />
       <Tabs value={tab} onChange={(t) => setParams(t === "cases" ? {} : { tab: t })} items={[{ key: "cases", label: "Cases", icon: "alert" }, { key: "restrictions", label: "Restrictions", icon: "ban" }]} />
       <div style={{ marginTop: 16 }}>{tab === "cases" ? <CaseQueue /> : <Restrictions />}</div>
     </div>
@@ -131,7 +132,7 @@ function Restrictions() {
                 <tr key={r.id}>
                   <td style={{ textTransform: "capitalize", fontWeight: 600 }}>{r.role}</td>
                   <td><button className="btn btn-ghost btn-sm" onClick={() => navigate(`/cases/${r.caseId}`)}>#{r.caseId.slice(-6).toUpperCase()}</button></td>
-                  <td className="num">{new Date(r.until).toLocaleString()}</td>
+                  <td className="num">{pkt(r.until)}</td>
                   <td>{r.createdBy.name || "—"}</td>
                   <td>{r.active ? <span className="badge badge-coral">In force</span> : r.liftedAt ? <span className="badge badge-muted">Lifted{r.liftedBy ? ` by ${r.liftedBy.name}` : ""}</span> : <span className="badge badge-muted">Ended</span>}</td>
                   <td style={{ fontSize: 13 }}>{r.appeal ? <><span className={`badge ${r.appeal.status === "pending" ? "badge-amber" : "badge-muted"}`}>{r.appeal.status}</span><div className="faint" style={{ fontSize: 12, maxWidth: 260 }}>{r.appeal.reason}</div></> : <span className="faint">—</span>}</td>

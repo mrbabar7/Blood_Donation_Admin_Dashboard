@@ -43,7 +43,7 @@ const CAMPAIGN_STATUS: Record<string, string> = {
   partially_fulfilled: "Campaign Partially Fulfilled",
   not_fulfilled: "Campaign Not Fulfilled",
 };
-const pkt = (iso: string | null) => {
+export const pkt = (iso: string | null | undefined) => {
   if (!iso) return "—";
   const d = new Date(Date.parse(iso) + 5 * 3600 * 1000);
   return `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 16)} PKT`;
@@ -76,9 +76,9 @@ export default function LifecycleRequestDetail() {
         <div><div className="muted" style={{ fontSize: 12 }}>Seeker</div><div style={{ fontWeight: 600 }}>{r.seeker.name || "—"}{r.city ? ` · ${r.city}` : ""}</div></div>
         <div><div className="muted" style={{ fontSize: 12 }}>Donor</div><div style={{ fontWeight: 600 }}>{r.donor.name || "—"}</div></div>
         <div><div className="muted" style={{ fontSize: 12 }}>Deadline</div><div className="num">{pktDeadline(r)}</div></div>
-        {r.needsAttentionAt && <div><div className="muted" style={{ fontSize: 12 }}>Needs Attention since</div><div>{new Date(r.needsAttentionAt).toLocaleString()}</div></div>}
+        {r.needsAttentionAt && <div><div className="muted" style={{ fontSize: 12 }}>Needs Attention since</div><div>{pkt(r.needsAttentionAt)}</div></div>}
         {adminCase && <div><Link className="btn btn-outline btn-sm" to={`/cases/${adminCase.id}`}>{adminCase.status === "open" ? "Open the Admin case" : "View the Admin case"}</Link></div>}
-        {r.final && <div><div className="muted" style={{ fontSize: 12 }}>Ended</div><div>{r.final.at ? new Date(r.final.at).toLocaleString() : "—"}{r.final.by ? ` · by ${r.final.by}` : ""}</div></div>}
+        {r.final && <div><div className="muted" style={{ fontSize: 12 }}>Ended</div><div>{pkt(r.final.at)}{r.final.by ? ` · by ${r.final.by}` : ""}</div></div>}
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: 16 }}>
