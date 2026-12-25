@@ -36,8 +36,12 @@ export default function Privacy() {
 
   const fulfill = async (r: Req) => {
     if (r.type === "deletion" && !window.confirm(`This permanently deletes ${r.requesterName}'s account and donor profile. Continue?`)) return;
-    await adminApi.fulfillDataRequest(r._id);
-    load();
+    try {
+      await adminApi.fulfillDataRequest(r._id);
+      load();
+    } catch (err: any) {
+      alert(err?.response?.data?.message ?? "Couldn't fulfil that request.");
+    }
   };
 
   if (!data) return <PageLoading />;
