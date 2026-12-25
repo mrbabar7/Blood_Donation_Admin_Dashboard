@@ -495,7 +495,7 @@ function Thread({ userId, thread, userTyping, canned, now, emitTyping, onSent, o
                 <div key={m._id} style={{ alignSelf: mineMsg ? "flex-end" : "flex-start", maxWidth: "78%", opacity: m._id.startsWith("tmp-") ? 0.6 : 1 }}>
                   <div className={`bubble ${mineMsg ? "out" : "in"}`}>{m.text}</div>
                   {m.kind === "problem_report" && m.cardId ? (
-                    <Link to={`/requests/v2/${m.cardId}`} className="badge badge-coral" style={{ display: "inline-flex", gap: 4, alignItems: "center", marginTop: 4 }}>
+                    <Link to={`/requests/${m.cardId}`} className="badge badge-coral" style={{ display: "inline-flex", gap: 4, alignItems: "center", marginTop: 4 }}>
                       <Icon name="alert" size={11} />Report a Problem · open request #{String(m.cardId).slice(-6).toUpperCase()}
                     </Link>
                   ) : null}

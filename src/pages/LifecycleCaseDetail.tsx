@@ -92,7 +92,7 @@ export default function LifecycleCaseDetail() {
         {c.status === "open" && (!c.assignedAdmin || d.me.supervisor) && c.assignedAdmin?.id !== d.me.id && (
           <button className="btn btn-primary" disabled={busy} onClick={() => run(() => adminApi.assignCase(c.id), "Case assigned to you")}>Assign to me</button>
         )}
-        <Link className="btn btn-outline" to={`/requests/v2/${c.cardId}`}>Open card timeline</Link>
+        <Link className="btn btn-outline" to={`/requests/${c.cardId}`}>Open card timeline</Link>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "1.15fr 1fr", gap: 16, alignItems: "start" }}>

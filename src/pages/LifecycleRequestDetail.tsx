@@ -4,10 +4,11 @@ import { adminApi } from "../api/admin";
 import { useLiveRefresh } from "../context/useLiveRefresh";
 import PageLoading from "../ui/PageLoading";
 import { Empty, useLoad } from "../ui/kit";
-import { pktDeadline, V2StatusBadge, type V2Row } from "../components/LifecycleRequestsPanel";
+import { methodName, pktDeadline, V2StatusBadge, type V2Row } from "../components/LifecycleRequestsPanel";
 
-// One card of the new Request Lifecycle, read-only (Phase 1 Step 9): the card, its
-// parent request, the Units, every card on the request and the full event timeline.
+// One request card, read-only: the card, its parent request, the Units, every card on
+// the request and the full event timeline. A request made before the Request Lifecycle
+// has no parent request: only the card and its recorded steps are shown.
 type TimelineItem = { at: string; pkt: { pktDate: string; pktTime: string } | null; type: string; text: string; actorRole: string; finalName: string | null };
 type Detail = {
   request: V2Row;
@@ -58,18 +59,19 @@ export default function LifecycleRequestDetail() {
   if (detail.loading && !detail.data) return <PageLoading />;
   if (detail.error || !detail.data) return <Empty icon="alert" title="Couldn't load this request" hint={detail.error} action={<button className="btn btn-outline" onClick={detail.reload}>Try again</button>} />;
   const { request: r, parent, units, cards, timeline, case: adminCase, campaign, appointment } = detail.data;
+  const earlier = r.engine === "earlier";
   const live = units.filter((u) => !u.removedAt && u.state !== "removed");
 
   return (
     <div>
       <div style={{ fontSize: 12, color: "var(--text-secondary)", marginBottom: 4 }}>
-        <Link to="/requests?engine=v2" style={{ color: "var(--text-secondary)" }}>People · Blood Requests · New lifecycle</Link>
+        <Link to="/requests" style={{ color: "var(--text-secondary)" }}>People · Blood Requests</Link>
       </div>
       <h1 style={{ marginTop: 0, marginBottom: 20 }}>Card #{r.id.slice(-6).toUpperCase()}</h1>
 
       <div className="card" style={{ marginBottom: 16, display: "flex", gap: 24, flexWrap: "wrap", alignItems: "center" }}>
         <div><V2StatusBadge row={r} />{r.label ? <div className="faint" style={{ fontSize: 12, marginTop: 4 }}>{r.label.name}</div> : null}</div>
-        <div><div className="muted" style={{ fontSize: 12 }}>Method</div><div style={{ textTransform: "capitalize", fontWeight: 600 }}>{r.method}</div></div>
+        <div><div className="muted" style={{ fontSize: 12 }}>Method</div><div style={{ textTransform: "capitalize", fontWeight: 600 }}>{methodName(r)}</div></div>
         <div><div className="muted" style={{ fontSize: 12 }}>Blood group</div><span className="blood">{r.bloodGroup}</span></div>
         <div><div className="muted" style={{ fontSize: 12 }}>Seeker</div><div style={{ fontWeight: 600 }}>{r.seeker.name || "—"}{r.city ? ` · ${r.city}` : ""}</div></div>
         <div><div className="muted" style={{ fontSize: 12 }}>Donor</div><div style={{ fontWeight: 600 }}>{r.donor.name || "—"}</div></div>
@@ -93,6 +95,12 @@ export default function LifecycleRequestDetail() {
         </div>
 
         <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
+          {earlier ? (
+            <div className="card">
+              <strong>Earlier request</strong>
+              <div className="muted" style={{ fontSize: 13, marginTop: 10 }}>Made before the current request flow. It is closed and kept as history.</div>
+            </div>
+          ) : (
           <div className="card">
             <strong>Request</strong>
             {parent ? (
@@ -104,6 +112,7 @@ export default function LifecycleRequestDetail() {
               </dl>
             ) : <div className="muted" style={{ fontSize: 13, marginTop: 10 }}>No parent request found.</div>}
           </div>
+          )}
 
           {appointment ? (
             <div className="card" data-testid="v2-appointment">
@@ -140,11 +149,12 @@ export default function LifecycleRequestDetail() {
             </div>
           ) : null}
 
+          {earlier ? null : (
           <div className="card">
             <strong>Cards on this request</strong>
             <div style={{ marginTop: 12 }}>
               {cards.map((c) => (
-                <div key={c.id} className={c.id === r.id ? "" : "clickable"} onClick={() => c.id !== r.id && navigate(`/requests/v2/${c.id}`)}
+                <div key={c.id} className={c.id === r.id ? "" : "clickable"} onClick={() => c.id !== r.id && navigate(`/requests/${c.id}`)}
                   style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: "1px solid var(--border)", gap: 8 }}>
                   <div>
                     <div style={{ fontWeight: 600, fontSize: 13 }}>{c.donor.name || "Donor"} {c.id === r.id ? <span className="faint">(this card)</span> : null}</div>
@@ -155,6 +165,7 @@ export default function LifecycleRequestDetail() {
               ))}
             </div>
           </div>
+          )}
         </div>
       </div>
     </div>
