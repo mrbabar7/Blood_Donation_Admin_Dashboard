@@ -45,7 +45,7 @@ async function open(path) {
     const timeline = [{ at: "2026-11-01T10:00:00Z", pkt: { pktDate: "2026-11-01", pktTime: "15:00" }, type: "earlier", text: "Request sent", actorRole: "system", finalName: null }];
     const body = p.endsWith("/auth/me") ? { success: true, admin: { id: "me1", name: "Sara", role: "super_admin", email: "a@x", permissions: [] } }
       : p.endsWith("/admin/v2/counters") ? { success: true, open: 1, onHold: 0, needsAttention: 0, byStage: {}, endedByStatus: {}, endedWindowDays: 30 }
-      : p.endsWith("/admin/v2/requests") ? { success: true, requests: [url.searchParams.get("filter") === "earlier" ? OLD : LIVE], pagination: { totalPages: 1, total: 1 } }
+      : p.endsWith("/admin/v2/requests") ? { success: true, requests: [url.searchParams.get("filter") === "earlier" ? OLD : LIVE], filterNames: { stages: [{ key: "requested", name: "Requested" }], finals: [{ key: "withdrawn", name: "Withdrawn" }] }, pagination: { totalPages: 1, total: 1 } }
       : p.endsWith(`/admin/v2/requests/${OLD.id}`) ? { success: true, request: OLD, case: null, parent: null, campaign: null, appointment: null, units: [], cards: [], timeline }
       : { success: true };
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -68,6 +68,26 @@ test("Blood requests is one page with the request cards; earlier requests are on
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/requests.png` });
   await page.getByText("Old Seeker").click();
   await page.waitForURL(`**/requests/${OLD.id}`);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("the list can be narrowed to one exact status and one method", async () => {
+  const { page, calls, errors } = await open("/requests");
+  await page.getByText("Hina").waitFor();
+  const last = () => new URLSearchParams(calls.filter((c) => c.includes("/admin/v2/requests?")).at(-1).split("?")[1]);
+  await page.getByLabel("Method").selectOption("streak");
+  await page.waitForTimeout(300);
+  assert.deepEqual([last().get("filter"), last().get("method")], ["open", "streak"]);
+  await page.getByLabel("Status").selectOption({ label: "Withdrawn" });
+  await page.waitForTimeout(300);
+  assert.deepEqual([last().get("filter"), last().get("method")], ["withdrawn", "streak"]);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/requests-filters.png` });
+  // A view replaces the exact status; earlier requests have no method
+  await page.getByRole("button", { name: "Earlier" }).click();
+  await page.waitForTimeout(300);
+  assert.deepEqual([last().get("filter"), last().get("method")], ["earlier", null]);
+  assert.equal(await page.getByLabel("Status").inputValue(), "");
   assert.deepEqual(errors, []);
   await page.close();
 });
