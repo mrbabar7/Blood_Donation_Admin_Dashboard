@@ -46,7 +46,7 @@ function Kpi({ tone, icon, label, value, sub, spark, to }: { tone: "crimson" | "
 
 type QA = { to: string; icon: string; title: string; sub: string; perm?: string };
 const QUICK: QA[] = [
-  { to: "/verification", icon: "shieldcheck", title: "Verify organisations", sub: "Review new registrations", perm: "approve_verification" },
+  { to: "/organization-applications", icon: "shieldcheck", title: "Verify organisations", sub: "Review new registrations", perm: "approve_verification" },
   { to: "/support", icon: "chat", title: "Support inbox", sub: "Reply to customers", perm: "support_inbox" },
   { to: "/content?tab=reviews", icon: "star", title: "Moderate reviews", sub: "Approve, reply, edit", perm: "manage_content" },
   { to: "/content?tab=popups", icon: "megaphone", title: "New popup", sub: "Announce in the app", perm: "manage_content" },
@@ -102,7 +102,7 @@ export default function Dashboard() {
           </div>
           <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
             <button className="btn btn-glass" onClick={() => navigate("/notifications")}><Icon name="bell" size={16} />Notifications</button>
-            {hasPermission("approve_verification") && <button className="btn btn-glass" onClick={() => navigate("/verification")}><Icon name="shieldcheck" size={16} />Verification queue</button>}
+            {hasPermission("approve_verification") && <button className="btn btn-glass" onClick={() => navigate("/organization-applications")}><Icon name="shieldcheck" size={16} />Verification queue</button>}
           </div>
         </div>
       </section>
@@ -165,7 +165,7 @@ export default function Dashboard() {
           <h2 className="card-title" style={{ marginBottom: 12 }}>Needs your attention</h2>
           <div style={{ display: "grid", gap: 4 }}>
             {[
-              { show: true, to: "/verification", icon: "shieldcheck", text: "Organisations awaiting verification", n: live?.pendingVerification ?? data?.kpis.pendingVerification ?? 0 },
+              { show: true, to: "/organization-applications", icon: "shieldcheck", text: "Organisations awaiting verification", n: live?.pendingVerification ?? data?.kpis.pendingVerification ?? 0 },
               { show: true, to: "/requests", icon: "alert", text: "Blood requests past the alert window", n: live?.staleRequests ?? 0, hot: true },
               { show: hasPermission("support_inbox"), to: "/support", icon: "chat", text: "Support chats waiting on a reply", n: live?.unreadChats ?? 0, hot: true },
               { show: true, to: "/users", icon: "users", text: "New sign-ups in the last 24 hours", n: live?.newUsersToday ?? 0 },

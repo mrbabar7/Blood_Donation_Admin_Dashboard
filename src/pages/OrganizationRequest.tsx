@@ -29,7 +29,6 @@ const hhmm = (m?: number | null) => (m == null ? "" : `${String(Math.floor(m / 6
 const FLAG_LABEL: Record<string, string> = {
   SAME_ADDRESS: "Same address as another organization's branch",
   NEARBY_BRANCH: "Another organization's branch within 25 m",
-  LEGACY_LISTING_MATCH: "Matches an old-form listing by another account",
 };
 const FILE_LABEL: Record<string, string> = {
   licence: "Licence copy", cnic_front: "New owner's CNIC (front)", cnic_back: "New owner's CNIC (back)", ownership_document: "Signed ownership document",
