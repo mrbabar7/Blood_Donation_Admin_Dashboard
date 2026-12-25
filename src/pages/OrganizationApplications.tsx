@@ -39,8 +39,6 @@ export const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
 export const FLAG_LABEL: Record<string, string> = {
   SAME_ADDRESS: "Same address as another branch",
   NEARBY_BRANCH: "Another branch within 25 m",
-  OWN_LEGACY_LISTING: "Matches the applicant's old listing",
-  LEGACY_LISTING_MATCH: "Matches another account's old listing",
 };
 
 export const ORG_TYPE_LABEL: Record<string, string> = { bloodbank: "Blood bank", ambulance: "Ambulance service", hospital: "Hospital" };

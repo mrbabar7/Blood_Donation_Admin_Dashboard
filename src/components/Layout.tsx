@@ -64,7 +64,7 @@ export default function Layout() {
   if (live) {
     if (live.staleRequests > 0) alerts.push({ icon: "alert", text: `${live.staleRequests} blood request${live.staleRequests > 1 ? "s" : ""} unanswered past the alert window`, to: "/requests", hot: true });
     if (live.unreadChats > 0) alerts.push({ icon: "chat", text: `${live.unreadChats} support chat${live.unreadChats > 1 ? "s" : ""} waiting for a reply`, to: "/support", hot: true });
-    if (live.pendingVerification > 0) alerts.push({ icon: "shieldcheck", text: `${live.pendingVerification} organisation${live.pendingVerification > 1 ? "s" : ""} awaiting verification`, to: "/verification" });
+    if (live.pendingVerification > 0) alerts.push({ icon: "shieldcheck", text: `${live.pendingVerification} organisation${live.pendingVerification > 1 ? "s" : ""} awaiting verification`, to: "/organization-applications" });
     if (live.maintenanceMode) alerts.push({ icon: "wrench", text: "Maintenance mode is ON — the app is paused for users", to: "/app-control", hot: true });
   }
 

@@ -52,7 +52,6 @@ export const adminApi = {
   liftRestriction: (id: string, reason: string) => apiClient.post(`/admin/v2/restrictions/${id}/lift`, { reason }),
   decideRestrictionAppeal: (id: string, decision: "lift" | "uphold") => apiClient.post(`/admin/v2/restrictions/${id}/appeal-decision`, { decision }),
 
-  verificationQueue: () => apiClient.get("/admin/verification-queue"),
 
   // Organization applications: review and verification (F2).
   orgAppConfig: () => apiClient.get("/admin/organization-applications/config"),
@@ -89,9 +88,6 @@ export const adminApi = {
   hospitalOversight: (params: { status?: string; q?: string; flag?: string; page?: number }) => apiClient.get("/admin/hospital-oversight", { params }),
   hospitalOversightDetail: (orgId: string) => apiClient.get(`/admin/hospital-oversight/${orgId}`),
   hospitalRequests: (params: { status?: string; orgId?: string; before?: string; limit?: number }) => apiClient.get("/admin/hospital-oversight/requests", { params }),
-  approveVerification: (type: string, id: string) => apiClient.post(`/admin/verification-queue/${type}/${id}/approve`),
-  rejectVerification: (type: string, id: string, reason?: string) =>
-    apiClient.post(`/admin/verification-queue/${type}/${id}/reject`, { reason }),
 
   listRegions: () => apiClient.get("/admin/regions"),
   createRegion: (payload: { province: string; cities: string[]; status: string }) =>
@@ -102,14 +98,6 @@ export const adminApi = {
 
   auditLog: (params?: { category?: string; limit?: number }) => apiClient.get("/admin/audit-log", { params }),
 
-  listDirectory: (type: string, params?: { search?: string; status?: string; city?: string; sort?: string; page?: number; limit?: number }) =>
-    apiClient.get(`/admin/directories/${type}`, { params }),
-  getDirectoryEntry: (type: string, id: string) => apiClient.get(`/admin/directories/${type}/${id}`),
-  suspendDirectoryEntry: (type: string, id: string, reason: string) => apiClient.post(`/admin/directories/${type}/${id}/suspend`, { reason }),
-  restoreDirectoryEntry: (type: string, id: string) => apiClient.post(`/admin/directories/${type}/${id}/restore`),
-  bulkDirectory: (type: string, payload: { ids: string[]; action: string; reason?: string }) => apiClient.post(`/admin/directories/${type}/bulk`, payload),
-  updateDirectoryEntry: (type: string, id: string, payload: Record<string, any>) => apiClient.put(`/admin/directories/${type}/${id}`, payload),
-  deleteDirectoryEntry: (type: string, id: string) => apiClient.delete(`/admin/directories/${type}/${id}`),
 
   // ---- Live support ----
   listSupportConversations: (params?: { status?: string; q?: string; assigned?: string; priority?: string; unread?: boolean }) =>

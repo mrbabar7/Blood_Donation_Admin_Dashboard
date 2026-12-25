@@ -8,11 +8,10 @@ import { Empty, Pager, Segmented, SkeletonRows, Stat, useLoad } from "../ui/kit"
 import { timeAgo } from "../ui/format";
 
 // Request cards, read-only. Exact status names, stage, the one deadline in Pakistan
-// time and the filters come from the server. Requests made before the Request
-// Lifecycle (engine "earlier") are listed under "Earlier" as history.
+// time and the filters come from the server.
 
 export type V2Row = {
-  id: string; engine?: "v2" | "earlier"; method: string | null; bloodGroup: string; status: string | null; statusName: string | null;
+  id: string; method: string; bloodGroup: string; status: string | null; statusName: string | null;
   stage: string | null; stageName: string | null; final: { status: string; name: string; at: string | null; by: string | null } | null;
   held: boolean; holdReasons: { key: string; name: string }[]; label: { key: string; name: string } | null;
   needsAttention: boolean; needsAttentionAt: string | null;
@@ -21,7 +20,7 @@ export type V2Row = {
 };
 type Counters = { open: number; onHold: number; needsAttention: number; byStage: Record<string, number>; endedByStatus: Record<string, number>; endedWindowDays: number };
 
-type View = "open" | "needs_attention" | "on_hold" | "ended" | "earlier" | "all";
+type View = "open" | "needs_attention" | "on_hold" | "ended" | "all";
 type Named = { key: string; name: string };
 const METHODS: Named[] = [{ key: "simple", name: "Simple" }, { key: "streak", name: "Streak" }, { key: "appointment", name: "Appointment" }];
 const FILTERS: { key: View; label: string; hint: string }[] = [
@@ -30,7 +29,6 @@ const FILTERS: { key: View; label: string; hint: string }[] = [
   { key: "on_hold", label: "On Hold", hint: "Paused by Donor Busy or Unit Being Arranged." },
   { key: "ended", label: "Ended", hint: "Cards with a final status. Each keeps its exact status." },
   { key: "all", label: "All", hint: "Open and ended." },
-  { key: "earlier", label: "Earlier", hint: "Requests made before the current request flow. Kept as history." },
 ];
 
 export const v2Tone = (r: Pick<V2Row, "final" | "needsAttention" | "held">) =>
@@ -45,8 +43,6 @@ export function V2StatusBadge({ row }: { row: V2Row }) {
   );
 }
 
-export const methodName = (r: Pick<V2Row, "engine" | "method">) => (r.engine === "earlier" ? "Earlier request" : r.method);
-
 export const pktDeadline = (r: V2Row) => (r.deadline ? `${r.deadline.pktDate} ${r.deadline.pktTime} PKT` : r.paused ? "Paused" : "—");
 
 export default function LifecycleRequestsPanel() {
@@ -55,7 +51,7 @@ export default function LifecycleRequestsPanel() {
   const [status, setStatus] = useState(""); // one exact status, instead of the view
   const [method, setMethod] = useState("");
   const filter = status || view;
-  const query = { filter, method: view === "earlier" && !status ? undefined : method || undefined };
+  const query = { filter, method: method || undefined };
   const [page, setPage] = useState(1);
   useEffect(() => { setPage(1); }, [filter, method]);
   const list = useLoad<{ requests: V2Row[]; filterNames?: { stages: Named[]; finals: Named[] }; pagination: { totalPages: number; total: number } }>(
@@ -90,7 +86,7 @@ export default function LifecycleRequestsPanel() {
             </>
           ) : null}
         </select>
-        <select className="select" style={{ width: 150 }} aria-label="Method" value={method} disabled={view === "earlier" && !status} onChange={(e) => setMethod(e.target.value)}>
+        <select className="select" style={{ width: 150 }} aria-label="Method" value={method} onChange={(e) => setMethod(e.target.value)}>
           <option value="">Any method</option>
           {METHODS.map((m) => <option key={m.key} value={m.key}>{m.name}</option>)}
         </select>
@@ -99,7 +95,7 @@ export default function LifecycleRequestsPanel() {
         {d && <span className="muted num" style={{ fontSize: 13 }}>{d.pagination.total.toLocaleString()} card{d.pagination.total === 1 ? "" : "s"}</span>}
         <ExportButton<V2Row> filename={`requests-${filter}`} disabled={!d || d.pagination.total === 0}
           columns={[
-            { header: "Card ID", get: (r) => r.id }, { header: "Method", get: (r) => methodName(r) }, { header: "Blood group", get: (r) => r.bloodGroup }, { header: "Seeker", get: (r) => r.seeker.name },
+            { header: "Card ID", get: (r) => r.id }, { header: "Method", get: (r) => r.method }, { header: "Blood group", get: (r) => r.bloodGroup }, { header: "Seeker", get: (r) => r.seeker.name },
             { header: "City", get: (r) => r.city }, { header: "Donor", get: (r) => r.donor.name }, { header: "Status", get: (r) => r.statusName }, { header: "Deadline (PKT)", get: (r) => pktDeadline(r) }, { header: "Created", get: (r) => r.createdAt },
           ]}
           fetchPage={(p) => adminApi.listV2Requests({ ...query, page: p, limit: 100 }).then((r) => ({ rows: r.data.requests as V2Row[], totalPages: r.data.pagination.totalPages }))} />
@@ -116,7 +112,7 @@ export default function LifecycleRequestsPanel() {
                 <tbody>{d.requests.map((r) => (
                   <tr key={r.id} className="clickable" onClick={() => navigate(`/requests/${r.id}`)}>
                     <td><code>#{r.id.slice(-6).toUpperCase()}</code></td>
-                    <td style={{ textTransform: "capitalize" }}>{methodName(r)}</td>
+                    <td style={{ textTransform: "capitalize" }}>{r.method}</td>
                     <td><span className="blood">{r.bloodGroup}</span></td>
                     <td style={{ fontWeight: 600 }}>{r.seeker.name || <span className="faint">—</span>}{r.city ? <span className="faint"> · {r.city}</span> : null}</td>
                     <td>{r.donor.name || <span className="faint">—</span>}</td>

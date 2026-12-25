@@ -30,10 +30,6 @@ const row = (id, over) => ({
   seeker: { id: "s1", name: "Hina" }, donor: { id: "d1", name: "Bilal" }, city: "Lahore", createdAt: "2026-12-25T09:00:00Z", ...over,
 });
 const LIVE = row("aaaaaaaaaaaaaaaaaaaaaaa1", {});
-const OLD = row("bbbbbbbbbbbbbbbbbbbbbbb2", {
-  engine: "earlier", method: null, stage: null, stageName: null, status: "expired", statusName: "Expired", earlierStatus: "expired", deadline: null,
-  final: { status: "expired", name: "Expired", at: "2026-11-02T10:00:00Z", by: null }, seeker: { id: "s2", name: "Old Seeker" },
-});
 
 async function open(path) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
@@ -42,11 +38,11 @@ async function open(path) {
   await page.route(`${API}/**`, (route) => {
     const url = new URL(route.request().url()); const p = url.pathname;
     calls.push(p + url.search);
-    const timeline = [{ at: "2026-11-01T10:00:00Z", pkt: { pktDate: "2026-11-01", pktTime: "15:00" }, type: "earlier", text: "Request sent", actorRole: "system", finalName: null }];
-    const body = p.endsWith("/auth/me") ? { success: true, admin: { id: "me1", name: "Sara", role: "super_admin", email: "a@x", permissions: [] } }
+    const timeline = [{ at: "2026-12-25T09:00:00Z", pkt: { pktDate: "2026-12-25", pktTime: "14:00" }, type: "created", text: "Request sent", actorRole: "seeker", finalName: null }];
+    const body = p.endsWith("/auth/me") ? { success: true, admin: { id: "me1", name: "Sara", role: "super_admin", email: "a@x", permissions: ["approve_verification", "view_donors_requests"] } }
       : p.endsWith("/admin/v2/counters") ? { success: true, open: 1, onHold: 0, needsAttention: 0, byStage: {}, endedByStatus: {}, endedWindowDays: 30 }
-      : p.endsWith("/admin/v2/requests") ? { success: true, requests: [url.searchParams.get("filter") === "earlier" ? OLD : LIVE], filterNames: { stages: [{ key: "requested", name: "Requested" }], finals: [{ key: "withdrawn", name: "Withdrawn" }] }, pagination: { totalPages: 1, total: 1 } }
-      : p.endsWith(`/admin/v2/requests/${OLD.id}`) ? { success: true, request: OLD, case: null, parent: null, campaign: null, appointment: null, units: [], cards: [], timeline }
+      : p.endsWith("/admin/v2/requests") ? { success: true, requests: [LIVE], filterNames: { stages: [{ key: "requested", name: "Requested" }], finals: [{ key: "withdrawn", name: "Withdrawn" }] }, pagination: { totalPages: 1, total: 1 } }
+      : p.endsWith(`/admin/v2/requests/${LIVE.id}`) ? { success: true, request: LIVE, case: null, parent: { id: "p1", method: "simple", bloodGroup: "B+", notes: "Ward 4", createdAt: LIVE.createdAt }, campaign: null, appointment: null, units: [], cards: [{ ...LIVE, timeline }], timeline }
       : { success: true };
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
   });
@@ -56,18 +52,28 @@ async function open(path) {
   return { page, calls, errors };
 }
 
-test("Blood requests is one page with the request cards; earlier requests are one of its filters", async () => {
+test("Blood requests is one page with the request cards, and a card opens its detail", async () => {
   const { page, calls, errors } = await open("/requests");
   await page.getByText("Hina").waitFor();
-  assert.equal(await page.getByText("New lifecycle").count(), 0);
-  assert.equal(await page.getByText("Current requests").count(), 0);
-  await page.getByRole("button", { name: "Earlier" }).click();
-  await page.getByText("Old Seeker").waitFor();
-  assert.ok(await page.getByText("Earlier request", { exact: true }).isVisible());
+  assert.equal(await page.getByRole("button", { name: "Earlier" }).count(), 0);
   assert.ok(!calls.some((c) => /\/admin\/requests/.test(c)), "the old request endpoints are not called");
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/requests.png` });
-  await page.getByText("Old Seeker").click();
-  await page.waitForURL(`**/requests/${OLD.id}`);
+  await page.getByText("Hina").click();
+  await page.waitForURL(`**/requests/${LIVE.id}`);
+  await page.getByText("Ward 4").waitFor();
+  assert.ok(await page.getByText("Request sent").isVisible());
+  assert.ok(await page.getByText("Cards on this request").isVisible());
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/detail.png` });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("the old verification queue and directory pages are gone from the menu", async () => {
+  const { page, errors } = await open("/requests");
+  await page.getByText("Hina").waitFor();
+  assert.equal(await page.getByRole("link", { name: "Verification queue" }).count(), 0);
+  assert.equal(await page.locator('a[href^="/directories"]').count(), 0);
+  assert.ok(await page.locator('a[href="/organization-applications"]').count() > 0);
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -83,23 +89,11 @@ test("the list can be narrowed to one exact status and one method", async () => 
   await page.waitForTimeout(300);
   assert.deepEqual([last().get("filter"), last().get("method")], ["withdrawn", "streak"]);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/requests-filters.png` });
-  // A view replaces the exact status; earlier requests have no method
-  await page.getByRole("button", { name: "Earlier" }).click();
+  // A view replaces the exact status
+  await page.getByRole("button", { name: "Ended" }).click();
   await page.waitForTimeout(300);
-  assert.deepEqual([last().get("filter"), last().get("method")], ["earlier", null]);
+  assert.deepEqual([last().get("filter"), last().get("method")], ["ended", "streak"]);
   assert.equal(await page.getByLabel("Status").inputValue(), "");
   assert.deepEqual(errors, []);
   await page.close();
-});
-
-test("an earlier request opens as history, also from a saved link", async () => {
-  for (const path of [`/requests/${OLD.id}`, `/requests/v2/${OLD.id}`]) {
-    const { page, errors } = await open(path);
-    await page.getByText("It is closed and kept as history.").waitFor();
-    assert.ok(await page.getByText("Request sent").isVisible());
-    assert.equal(await page.getByText("Cards on this request").count(), 0);
-    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/detail.png` });
-    assert.deepEqual(errors, []);
-    await page.close();
-  }
 });

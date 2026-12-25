@@ -26,8 +26,7 @@ type App = {
   representative: { fullName: string; designation: string; cnic: string; isOwner: boolean | null };
   licence: { number: string; issueDate: string; expiryDate: string; expired: boolean; authority: { code: string; name: string } | null };
   documents: Doc[];
-  reviewFlags: { code: string; detail: string; related: { branchName: string; address: string; organizationName: string; status: string } | null; listing: Listing | null }[];
-  legacyListing: Listing | null;
+  reviewFlags: { code: string; detail: string; related: { branchName: string; address: string; organizationName: string; status: string } | null }[];
   twoPersonApproval: boolean;
   review: {
     assignedTo: string | null; assignedName: string; checks: Record<string, Check>; video: Video;
@@ -41,7 +40,6 @@ type App = {
   history: { type: string; actorType: string; at: string; data: Record<string, any> }[];
   submittedAt: string; resubmittedAt: string | null;
 };
-type Listing = { id: string; name: string; address: string; phone: string; createdAt: string; ownListing: boolean; linked: boolean };
 type Config = {
   checks: { key: string; label: string; help: string; needsMethod: boolean }[];
   pbtaMethods: { key: string; label: string }[];
@@ -73,8 +71,8 @@ const EVENT_LABEL: Record<string, string> = {
   approved: "Approved", rejected: "Rejected", suspended: "Suspended", reinstated: "Reinstated", withdrawn: "Withdrawn by the applicant",
   document_viewed: "Document opened", document_uploaded: "Document uploaded", document_replaced: "Document replaced",
   document_removed: "Document removed", section_saved: "Details saved", licence_expiry_warning: "Licence expiry warning sent",
-  approval_proposed: "Approval proposed", approval_withdrawn: "Approval proposal withdrawn", legacy_listing_linked: "Old listing linked",
-  legacy_listing_unlinked: "Old listing unlinked", licence_renewed: "Licence renewed", reinstated_after_renewal: "Reinstated after licence renewal",
+  approval_proposed: "Approval proposed", approval_withdrawn: "Approval proposal withdrawn",
+  licence_renewed: "Licence renewed", reinstated_after_renewal: "Reinstated after licence renewal",
   ownership_transferred: "Ownership transferred",
 };
 const clockText = (m?: number | null) => (m == null ? "" : `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
@@ -234,15 +232,9 @@ export default function OrganizationApplication() {
               {app.reviewFlags.map((f, i) => (
                 <div key={i} className="row" style={{ gap: 8, alignItems: "flex-start", fontSize: 13.5, marginBottom: 6 }}>
                   <span style={{ color: "var(--crimson)" }}><Icon name="alert" size={15} /></span>
-                  <div><strong>{FLAG_LABEL[f.code] || f.code}.</strong> {f.related ? `${f.related.organizationName || "Another organization"}, ${f.related.branchName} (${f.related.address}), status ${f.related.status}.` : f.listing ? `"${f.listing.name}", ${f.listing.address}, phone ${f.listing.phone || "none"}, listed ${fmtDate(f.listing.createdAt)}.` : f.detail}</div>
+                  <div><strong>{FLAG_LABEL[f.code] || f.code}.</strong> {f.related ? `${f.related.organizationName || "Another organization"}, ${f.related.branchName} (${f.related.address}), status ${f.related.status}.` : f.detail}</div>
                 </div>
               ))}
-            </Section>
-          )}
-          {app.legacyListing && (
-            <Section title="Replaces the applicant's old listing">
-              <KV rows={[["Name", app.legacyListing.name], ["Address", app.legacyListing.address], ["Phone", app.legacyListing.phone], ["Listed", fmtDate(app.legacyListing.createdAt)]]} />
-              <div className="faint" style={{ fontSize: 12, marginTop: 6 }}>On approval this record becomes the verified listing; its history and stock carry over.</div>
             </Section>
           )}
           <Section title="Organization">

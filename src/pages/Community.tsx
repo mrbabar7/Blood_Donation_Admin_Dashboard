@@ -8,6 +8,7 @@ import { fmtNum, timeAgo } from "../ui/format";
 
 const KIND_ICON: Record<string, string> = { review: "star", hero: "heart", org: "building" };
 const ORG_LABEL: Record<string, string> = { hospitals: "Hospitals", bloodbanks: "Blood banks", ambulances: "Ambulances" };
+const ORG_PAGE: Record<string, string> = { hospitals: "/hospital-services", bloodbanks: "/blood-banks", ambulances: "/ambulance-services" };
 
 // The "people and trust" side of the platform in one place: members, reviews, Our Heroes and
 // organisation registrations, with shortcuts to act on each.
@@ -63,13 +64,13 @@ export default function Community() {
           </div>
 
           <div className="card card-flush">
-            <div className="row" style={{ padding: "14px 18px", borderBottom: "1px solid var(--border)" }}><h2 className="card-title" style={{ margin: 0 }}>Organisations</h2><div className="spacer" />{pendingOrgs > 0 && <button className="btn btn-sm btn-primary" onClick={() => navigate("/verification")}>{pendingOrgs} to verify</button>}</div>
+            <div className="row" style={{ padding: "14px 18px", borderBottom: "1px solid var(--border)" }}><h2 className="card-title" style={{ margin: 0 }}>Organisations</h2><div className="spacer" />{pendingOrgs > 0 && <button className="btn btn-sm btn-primary" onClick={() => navigate("/organization-applications")}>{pendingOrgs} to verify</button>}</div>
             <div className="table-wrap"><table>
               <thead><tr><th>Type</th><th>Listed</th><th>Verified</th><th>Awaiting</th><th /></tr></thead>
               <tbody>{orgs.map(([k, v]) => (
                 <tr key={k}><td style={{ fontWeight: 600 }}>{ORG_LABEL[k] || k}</td><td className="num">{v.total}</td><td className="num">{v.verified}</td>
                   <td>{v.pending > 0 ? <span className="badge badge-amber">{v.pending}</span> : <span className="faint">0</span>}</td>
-                  <td style={{ textAlign: "right" }}><button className="btn btn-ghost btn-sm" onClick={() => navigate(`/directories/${k}`)}>Open<Icon name="chevright" size={13} /></button></td></tr>
+                  <td style={{ textAlign: "right" }}><button className="btn btn-ghost btn-sm" onClick={() => navigate(ORG_PAGE[k])}>Open<Icon name="chevright" size={13} /></button></td></tr>
               ))}</tbody>
             </table></div>
           </div>

@@ -37,8 +37,7 @@ function application(over = {}) {
     representative: { fullName: "Ayesha Khan", designation: "Trustee", cnic: "35202-1234567-1", isOwner: true },
     licence: { number: "PBTA/LHR/0042", issueDate: "2026-01-10", expiryDate: "2027-09-30", expired: false, authority: { code: "PBTA", name: "Punjab Blood Transfusion Authority" } },
     documents: [],
-    reviewFlags: [{ code: "OWN_LEGACY_LISTING", detail: "", related: null, listing: { id: "l1", name: "Old City Bank", address: "Mall Road", phone: "0300", createdAt: "2024-01-01", ownListing: true, linked: false } }],
-    legacyListing: { id: "l1", name: "Old City Bank", address: "Mall Road", phone: "0300", createdAt: "2024-01-01", ownListing: true, linked: false },
+    reviewFlags: [],
     twoPersonApproval: true,
     review: { assignedTo: "me1", assignedName: "Sara", checks: {}, video: { status: "passed" }, corrections: [], correctionMessage: "", rejection: { reasons: [], note: "" }, decidedAt: null, decidedByName: "" },
     requiredChecks: ["licence_details"], approvalBlockers: [],
@@ -86,8 +85,6 @@ test("first admin proposes approval; the button says so", async () => {
   await page.getByText("Approval proposed by Sara").waitFor();
   assert.equal(await page.getByRole("button", { name: "Confirm approval" }).count(), 0, "proposer cannot confirm");
   assert.ok(await page.getByRole("button", { name: "Withdraw proposal" }).isVisible());
-  assert.ok(await page.getByText("Replaces the applicant's old listing").isVisible());
-  assert.ok(await page.getByText("Matches the applicant's old listing").isVisible());
   assert.equal(posts[0].path, "/admin/organization-applications/a1/approve");
   assert.deepEqual(errors, []);
   await page.close();
