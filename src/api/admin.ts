@@ -92,7 +92,7 @@ export const adminApi = {
   listRegions: () => apiClient.get("/admin/regions"),
   createRegion: (payload: { province: string; cities: string[]; status: string }) =>
     apiClient.post("/admin/regions", payload),
-  updateRegion: (id: string, payload: Partial<{ province: string; cities: string[]; status: string }>) =>
+  updateRegion: (id: string, payload: Partial<{ province: string; cities: string[]; status: string; positions: { city: string; latitude: number; longitude: number }[] }>) =>
     apiClient.put(`/admin/regions/${id}`, payload),
   deleteRegion: (id: string) => apiClient.delete(`/admin/regions/${id}`),
 
