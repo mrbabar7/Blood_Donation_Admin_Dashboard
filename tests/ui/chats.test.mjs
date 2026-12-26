@@ -65,6 +65,7 @@ test("a chat with nothing flagged opens only after a reason, and shows what was 
   const { page, calls, errors } = await open("/chat-monitor?tab=chats");
   await page.getByText("Hina").first().click();
   await page.getByText("This is a private chat").waitFor();
+  assert.equal(await page.getByText("Write why you need to open it.", { exact: true }).count(), 0, "the form is not an error");
   const submit = page.getByRole("button", { name: "Open conversation" });
   await page.getByLabel("Reason").fill("abc");
   assert.ok(await submit.isDisabled());

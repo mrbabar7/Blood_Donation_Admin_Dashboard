@@ -299,7 +299,7 @@ function ThreadDrawer({ requestId, onClose, onChanged }: { requestId: string | n
                     <div key={m._id} style={{ alignSelf: mine ? "flex-start" : "flex-end", maxWidth: "86%" }}>
                       <div className="faint" style={{ fontSize: 11, marginBottom: 2, textAlign: mine ? "left" : "right" }}>{names.get(String(m.senderId))} · {clock(m.createdAt)}</div>
                       <div className={`bubble ${mine ? "in" : "out"}`} style={f ? { outline: "2px solid var(--amber)" } : undefined}>
-                        {m.deletedForEveryone && <div style={{ marginBottom: 4 }}><span className="badge badge-muted" style={{ textTransform: "none" }}>{m.removedByStaff ? "Removed by staff" : "Deleted by sender"}{m.deletedAt ? ` · ${fmtDate(m.deletedAt, true)}` : ""}</span></div>}
+                        {m.deletedForEveryone && <div style={{ marginBottom: 4 }}><span className="badge badge-muted" style={{ textTransform: "none", whiteSpace: "normal" }}>{m.removedByStaff ? "Removed by staff" : "Deleted by sender"}{m.deletedAt ? ` · ${fmtDate(m.deletedAt, true)}` : ""}</span></div>}
                         {m.image && typeof m.image !== "string" && String(m.image.url || "").startsWith("/chat/") ? <PrivateChatPhoto messageId={String(m._id)} /> : m.image && <img loading="lazy" decoding="async" src={imgSrc(typeof m.image === "string" ? m.image : m.image?.url)} alt="" style={{ maxWidth: "100%", borderRadius: 8, display: "block", marginBottom: m.text ? 6 : 0 }} />}
                         {m.location && <div><Icon name="pin" size={13} /> Shared a location</div>}
                         {m.text}
