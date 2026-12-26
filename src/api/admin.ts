@@ -60,7 +60,7 @@ export const adminApi = {
   orgApp: (id: string) => apiClient.get(`/admin/organization-applications/${id}`),
   orgAppDocumentLink: (id: string, documentId: string) =>
     apiClient.get(`/admin/organization-applications/${id}/documents/${documentId}/link`),
-  orgAppAction: (id: string, action: "claim" | "release" | "approve" | "approve/confirm" | "approve/cancel" | "reject" | "corrections" | "video" | "video/outcome" | "suspend" | "reinstate", body: Record<string, unknown> = {}) =>
+  orgAppAction: (id: string, action: "claim" | "release" | "approve" | "approve/confirm" | "approve/cancel" | "approve/send-back" | "reject" | "corrections" | "video" | "video/outcome" | "suspend" | "reinstate", body: Record<string, unknown> = {}) =>
     apiClient.post(`/admin/organization-applications/${id}/${action}`, body),
   orgAppCheck: (id: string, check: string, body: Record<string, unknown>) =>
     apiClient.put(`/admin/organization-applications/${id}/checks/${check}`, body),
@@ -68,9 +68,12 @@ export const adminApi = {
   orgRequests: (params: { tab?: string; type?: string; page?: number; limit?: number }) => apiClient.get("/admin/organization-requests", { params }),
   orgRequest: (id: string) => apiClient.get(`/admin/organization-requests/${id}`),
   orgRequestFileLink: (id: string, fileId: string) => apiClient.get(`/admin/organization-requests/${id}/files/${fileId}/link`),
-  orgRequestAction: (id: string, action: "approve" | "reject" | "approve/cancel", body: Record<string, unknown> = {}) =>
+  orgRequestAction: (id: string, action: "approve" | "reject" | "approve/cancel" | "approve/send-back", body: Record<string, unknown> = {}) =>
     apiClient.post(`/admin/organization-requests/${id}/${action}`, body),
   startOwnershipTransfer: (orgId: string, body: { contact: string; note: string }) => apiClient.post(`/admin/organizations/${orgId}/ownership-transfer`, body),
+  /** One branch of a blood bank stops or takes requests again (needs "Suspend organizations"). */
+  pauseBranch: (orgId: string, branchId: string, body: { reason: string; stopCollections?: boolean }) => apiClient.post(`/admin/organization-oversight/${orgId}/branches/${branchId}/pause`, body),
+  resumeBranch: (orgId: string, branchId: string) => apiClient.post(`/admin/organization-oversight/${orgId}/branches/${branchId}/resume`, {}),
   // Oversight of verified blood banks (F9), read-only.
   orgOversight: (params: { status?: string; q?: string; flag?: string; page?: number }) => apiClient.get("/admin/organization-oversight", { params }),
   orgOversightDetail: (orgId: string) => apiClient.get(`/admin/organization-oversight/${orgId}`),
