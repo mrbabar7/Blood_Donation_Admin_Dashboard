@@ -7,7 +7,7 @@ import { useRealtime } from "../context/RealtimeContext";
 import { Avatar, BloodTag, Empty, PageHeader, Pager, SearchInput, Skeleton, SkeletonRows, Stat, Switch, Tabs, useDebounced, useLoad } from "../ui/kit";
 import { Drawer, Modal, useConfirm, useToast } from "../ui/overlays";
 import Icon from "../ui/Icon";
-import ServiceChatReports from "./ServiceChatReports";
+import ServiceChatReports, { EditHistory } from "./ServiceChatReports";
 import { clock, dayLabel, errMsg, fmtDate, timeAgo } from "../ui/format";
 
 const REASON: Record<string, { label: string; cls: string }> = {
@@ -50,7 +50,7 @@ export default function ChatMonitor() {
 
   return (
     <div>
-      <PageHeader title="Chat monitor" subtitle="Make sure chat is used for emergencies only. Messages are scanned automatically; staff review what's flagged and can read any conversation. Every conversation opened is recorded in the audit log." />
+      <PageHeader title="Chat monitor" subtitle="Make sure chat is used for emergencies only. Messages are scanned automatically; staff review what's flagged or reported. Opening any other conversation needs a written reason. Every conversation opened is recorded in the audit log." />
       <div className="grid grid-stack" style={{ gridTemplateColumns: "repeat(4, minmax(0,1fr))", marginBottom: 14 }}>
         <Stat label="Messages today" value={s ? s.messagesToday.toLocaleString() : "—"} />
         <Stat label="Flagged today" value={s ? s.flagsToday : "—"} tone={s && s.flagsToday > 0 ? "warn" : undefined} />
@@ -198,11 +198,10 @@ function ChatsTab() {
           : (
             <>
               <div className="table-wrap"><table>
-                <thead><tr><th>Between</th><th>Last message</th><th>Messages</th><th>Request</th><th>Flags</th><th>Last active</th></tr></thead>
+                <thead><tr><th>Between</th><th>Messages</th><th>Request</th><th>Flags</th><th>Last active</th></tr></thead>
                 <tbody>{d.conversations.map((c: any) => (
                   <tr key={String(c.requestId)} className="clickable" onClick={() => setOpenChat(String(c.requestId))}>
                     <td><div className="row" style={{ gap: 8 }}>{c.participants.map((p: any) => <span key={p._id} className="row" style={{ gap: 6 }}><Avatar name={p.name} src={p.profilePicture} size={28} /><span style={{ fontWeight: 600 }}>{p.name}</span></span>)}</div></td>
-                    <td className="muted truncate" style={{ maxWidth: 280 }}>{c.lastText || "—"}</td>
                     <td className="num">{c.messageCount}</td>
                     <td><span className="row" style={{ gap: 6 }}><BloodTag type={c.bloodType} />{c.requestStatus && <span className="badge badge-muted">{c.requestStatus}</span>}</span></td>
                     <td>{c.openFlags > 0 ? <span className="badge badge-coral">{c.openFlags} to review</span> : <span className="faint">—</span>}</td>
@@ -220,11 +219,30 @@ function ChatsTab() {
 }
 
 /* ------------------------------ Conversation drawer ------------------------------ */
+/** Nothing here is flagged or reported, so the private chat opens only with a reason for the audit log. */
+function ReasonForm({ busy, onSubmit }: { busy: boolean; onSubmit: (reason: string) => void }) {
+  const [text, setText] = useState("");
+  const ready = text.trim().length >= 5;
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); if (ready) onSubmit(text.trim()); }} style={{ display: "grid", gap: 12 }}>
+      <div><h3 style={{ margin: "0 0 4px" }}>This is a private chat</h3><div className="muted">Nothing in it is flagged or reported. Write why you need to open it. Your name and the reason go to the audit log.</div></div>
+      <div className="field"><label htmlFor="chat-open-reason">Reason</label><textarea id="chat-open-reason" className="textarea" rows={3} maxLength={200} value={text} onChange={(e) => setText(e.target.value)} placeholder="For example: support ticket about a missed donation" /></div>
+      <div><button className="btn btn-primary" disabled={!ready || busy}>{busy ? "Opening…" : "Open conversation"}</button></div>
+    </form>
+  );
+}
 function ThreadDrawer({ requestId, onClose, onChanged }: { requestId: string | null; onClose: () => void; onChanged: () => void }) {
   const toast = useToast();
   const { confirm, prompt } = useConfirm();
-  const detail = useLoad<any>(() => (requestId ? adminApi.getChat(requestId).then((r) => r.data) : Promise.resolve(null)), [requestId]);
-  const d = detail.data;
+  // The reason belongs to one conversation: another one asks again
+  const [reason, setReason] = useState<{ id: string; text: string } | null>(null);
+  const given = reason && reason.id === requestId ? reason.text : undefined;
+  const detail = useLoad<any>(() => (requestId ? adminApi.getChat(requestId, given).then((r) => r.data).catch((e) => {
+    if (e?.response?.data?.code === "REASON_REQUIRED") return { needsReason: requestId };
+    throw e;
+  }) : Promise.resolve(null)), [requestId, given]);
+  const needsReason = !!requestId && detail.data?.needsReason === requestId;
+  const d = detail.data?.needsReason ? null : detail.data;
   const flagged = useMemo(() => { const m = new Map<string, any>(); (d?.flags || []).forEach((f: any) => { if (f.status === "open") m.set(String(f.messageId), f); }); return m; }, [d]);
   const names = useMemo(() => { const m = new Map<string, string>(); (d?.users || []).forEach((u: any) => m.set(String(u._id), u.name)); return m; }, [d]);
 
@@ -250,7 +268,8 @@ function ThreadDrawer({ requestId, onClose, onChanged }: { requestId: string | n
 
   return (
     <Drawer open title={d ? d.users.map((u: any) => u.name).join("  ↔  ") : "Conversation"} subtitle={d?.request ? `Blood request · ${d.request.bloodType || ""} ${d.request.status || ""}` : "This view is recorded in the audit log"} onClose={onClose}>
-      {detail.loading && !d ? <div style={{ display: "grid", gap: 12 }}>{[0, 1, 2, 3].map((i) => <Skeleton key={i} h={36} w={i % 2 ? "55%" : "70%"} />)}</div> : !d ? <Empty icon="alert" title="Couldn't open this conversation" hint={detail.error} /> : (
+      {detail.loading && !d ? <div style={{ display: "grid", gap: 12 }}>{[0, 1, 2, 3].map((i) => <Skeleton key={i} h={36} w={i % 2 ? "55%" : "70%"} />)}</div> : needsReason ? <ReasonForm key={requestId} busy={detail.loading} onSubmit={(text) => setReason({ id: requestId, text })} />
+        : !d ? <Empty icon="alert" title="Couldn't open this conversation" hint={detail.error} /> : (
         <>
           <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>
             {d.users.map((u: any) => {
@@ -280,13 +299,11 @@ function ThreadDrawer({ requestId, onClose, onChanged }: { requestId: string | n
                     <div key={m._id} style={{ alignSelf: mine ? "flex-start" : "flex-end", maxWidth: "86%" }}>
                       <div className="faint" style={{ fontSize: 11, marginBottom: 2, textAlign: mine ? "left" : "right" }}>{names.get(String(m.senderId))} · {clock(m.createdAt)}</div>
                       <div className={`bubble ${mine ? "in" : "out"}`} style={f ? { outline: "2px solid var(--amber)" } : undefined}>
-                        {m.deletedForEveryone ? <em style={{ opacity: 0.7 }}>Message removed</em> : (
-                          <>
-                            {m.image && typeof m.image !== "string" && String(m.image.url || "").startsWith("/chat/") ? <PrivateChatPhoto messageId={String(m._id)} /> : m.image && <img loading="lazy" decoding="async" src={imgSrc(typeof m.image === "string" ? m.image : m.image?.url)} alt="" style={{ maxWidth: "100%", borderRadius: 8, display: "block", marginBottom: m.text ? 6 : 0 }} />}
-                            {m.location && <div><Icon name="pin" size={13} /> Shared a location</div>}
-                            {m.text}
-                          </>
-                        )}
+                        {m.deletedForEveryone && <div style={{ marginBottom: 4 }}><span className="badge badge-muted" style={{ textTransform: "none" }}>{m.removedByStaff ? "Removed by staff" : "Deleted by sender"}{m.deletedAt ? ` · ${fmtDate(m.deletedAt, true)}` : ""}</span></div>}
+                        {m.image && typeof m.image !== "string" && String(m.image.url || "").startsWith("/chat/") ? <PrivateChatPhoto messageId={String(m._id)} /> : m.image && <img loading="lazy" decoding="async" src={imgSrc(typeof m.image === "string" ? m.image : m.image?.url)} alt="" style={{ maxWidth: "100%", borderRadius: 8, display: "block", marginBottom: m.text ? 6 : 0 }} />}
+                        {m.location && <div><Icon name="pin" size={13} /> Shared a location</div>}
+                        {m.text}
+                        <EditHistory edits={m.edits} editedAt={m.editedAt} />
                       </div>
                       {f && <div style={{ fontSize: 11.5, marginTop: 3, textAlign: mine ? "left" : "right" }}>{f.reasons.map((r: string) => <span key={r} className="badge badge-amber" style={{ marginRight: 4, textTransform: "none" }}>{REASON[r]?.label || r}</span>)}</div>}
                       {!m.deletedForEveryone && (
