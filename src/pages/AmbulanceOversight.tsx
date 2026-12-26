@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { adminApi } from "../api/admin";
+import { useAdminAuth } from "../context/AdminAuthContext";
 import { useLiveRefresh } from "../context/useLiveRefresh";
 import { Empty, PageHeader, Pager, SearchInput, SkeletonRows, Stat, Tabs, useDebounced, useLoad } from "../ui/kit";
 import { useToast } from "../ui/overlays";
@@ -68,13 +69,16 @@ type Tab = "services" | "vehicles" | "trips";
 
 export default function AmbulanceOversight() {
   const [params, setParams] = useSearchParams();
-  const tab = (params.get("tab") as Tab) || "services";
+  // Checking a vehicle is part of reviewing, not of monitoring.
+  const review = useAdminAuth().hasPermission("approve_verification");
+  const asked = (params.get("tab") as Tab) || "services";
+  const tab = asked === "vehicles" && !review ? "services" : asked;
   return (
     <div>
       <PageHeader title="Verified ambulance services" subtitle="Standing, fleet readiness, how emergency requests are answered, and the Rescue 1122 check of each ambulance." />
       <Tabs value={tab} onChange={(t) => setParams({ tab: t })} items={[
         { key: "services", label: "Services" },
-        { key: "vehicles", label: "Vehicles to check" },
+        ...(review ? [{ key: "vehicles" as const, label: "Vehicles to check" }] : []),
         { key: "trips", label: "Requests" },
       ]} />
       <div style={{ marginTop: 14 }}>

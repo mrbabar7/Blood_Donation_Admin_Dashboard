@@ -8,7 +8,7 @@ import { fmtDate, timeAgo } from "../ui/format";
 // Licence renewals and ownership transfers sent by verified organizations (F2).
 type Row = {
   id: string; type: "licence_renewal" | "ownership_transfer" | "new_branch"; status: string; organizationName: string; organizationStatus: string | null;
-  requestedByName: string; targetName: string; approvalProposedBy: string; submittedAt: string | null; createdAt: string;
+  requestedByName: string; targetName: string; approvalProposedBy: string; sentBack?: boolean; submittedAt: string | null; createdAt: string;
 };
 type Data = { items: Row[]; total: number; page: number; limit: number; counts: Record<string, number> };
 type Tab = "open" | "awaiting_approval" | "waiting" | "closed";
@@ -67,7 +67,7 @@ export default function OrganizationRequests() {
                     <tr key={r.id} className="clickable" onClick={() => navigate(`/organization-requests/${r.id}`)}>
                       <td><strong>{r.organizationName}</strong>{r.organizationStatus === "suspended" && <span className="badge badge-coral" style={{ marginLeft: 6 }}>Suspended</span>}</td>
                       <td>{REQUEST_TYPE_LABEL[r.type]}{r.targetName ? <div className="faint" style={{ fontSize: 12 }}>To {r.targetName}</div> : null}</td>
-                      <td><span className={`badge ${st.cls}`}>{st.label}</span>{r.approvalProposedBy && <div className="faint" style={{ fontSize: 12 }}>Proposed by {r.approvalProposedBy}</div>}</td>
+                      <td><span className={`badge ${st.cls}`}>{st.label}</span>{r.approvalProposedBy && <div className="faint" style={{ fontSize: 12 }}>Proposed by {r.approvalProposedBy}</div>}{r.status === "submitted" && r.sentBack && !r.approvalProposedBy && <div style={{ fontSize: 12, color: "var(--crimson)" }}>Sent back</div>}</td>
                       <td>{r.requestedByName}</td>
                       <td title={fmtDate(r.submittedAt || r.createdAt, true)}>{timeAgo(r.submittedAt || r.createdAt)}</td>
                     </tr>

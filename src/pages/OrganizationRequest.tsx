@@ -6,6 +6,8 @@ import Icon from "../ui/Icon";
 import { Field, PageHeader, SkeletonRows, useLoad } from "../ui/kit";
 import { Modal, useConfirm, useToast } from "../ui/overlays";
 import { errMsg, fmtDate, timeAgo } from "../ui/format";
+import { LICENCE_KIND_LABEL, doctorText, serviceRows } from "./bloodBankForm";
+import { SendBackModal } from "./OrganizationApplication";
 import { REQUEST_STATUS, REQUEST_TYPE_LABEL } from "./OrganizationRequests";
 
 type FileRow = { id: string; kind: string; status: string; mimeType: string; bytes: number; originalName: string; uploadedAt: string };
@@ -17,8 +19,9 @@ type Req = {
   currentOwner: { name: string; email: string; phone: string } | null;
   target: { id: string; name: string; email: string; phone: string; isVerified: boolean; isBanned: boolean } | null;
   data: Record<string, any>; files: FileRow[]; missingFiles: { kind: string; label: string }[];
-  review: { approval?: { requestedBy: string | null; requestedByName: string; requestedAt: string | null }; decidedAt: string | null; decidedByName: string; note: string; checks: Record<string, any> };
-  twoPersonApproval: boolean;
+  review: { approval?: { requestedBy: string | null; requestedByName: string; requestedAt: string | null }; decidedAt: string | null; decidedByName: string; note: string; checks: Record<string, any>;
+    sentBack?: { by: string | null; byName: string; at: string | null; reason: string } };
+  twoPersonApproval: boolean; videoRequired?: boolean; identityErasedAt?: string | null;
   flags: { code: string; detail: string; related: { branchName: string; address: string; organizationName: string; status: string } | null }[];
   history: { type: string; actorType: string; actorName: string; at: string; data: Record<string, any> }[];
   submittedAt: string | null; createdAt: string;
@@ -44,7 +47,12 @@ const METHODS = [
   { key: "pbta_website", label: "PBTA website" }, { key: "pbta_phone", label: "Phone call to PBTA" },
   { key: "pbta_letter", label: "Letter from PBTA" }, { key: "pbta_office_visit", label: "PBTA office visit" },
 ];
+const VIDEO_METHODS = [
+  { key: "google_meet", label: "Google Meet" }, { key: "whatsapp_video", label: "WhatsApp video call" }, { key: "zoom", label: "Zoom" },
+  { key: "microsoft_teams", label: "Microsoft Teams" }, { key: "other", label: "Other video call" },
+];
 const EVENT: Record<string, string> = {
+  approval_sent_back: "Approval sent back",
   started: "Started", file_uploaded: "Document uploaded", submitted: "Sent for review", accepted: "Accepted by the new owner", declined: "Declined by the new owner",
   cancelled: "Cancelled", approval_proposed: "Approval proposed", approval_withdrawn: "Proposal withdrawn", approved: "Approved", rejected: "Rejected", document_viewed: "Document opened",
 };
@@ -65,13 +73,13 @@ export default function OrganizationRequest() {
   const load = useLoad<{ request: Req }>(() => adminApi.orgRequest(id).then((r) => r.data), [id]);
   const [req, setReq] = useState<Req | null>(null);
   const [busy, setBusy] = useState("");
-  const [modal, setModal] = useState<"" | "approve" | "reject">("");
+  const [modal, setModal] = useState<"" | "approve" | "reject" | "sendBack">("");
   useEffect(() => { if (load.data) setReq(load.data.request); }, [load.data]);
 
   if (load.error) return <div className="card"><strong>Couldn't load this request.</strong> <span className="muted">{load.error}</span></div>;
   if (!req) return <div className="card"><SkeletonRows rows={6} cols={2} /></div>;
 
-  const run = async (label: string, action: "approve" | "reject" | "approve/cancel", body: Record<string, unknown>, done: string) => {
+  const run = async (label: string, action: "approve" | "reject" | "approve/cancel" | "approve/send-back", body: Record<string, unknown>, done: string) => {
     setBusy(label);
     try {
       const r = await adminApi.orgRequestAction(req.id, action, { revision: req.revision, ...body });
@@ -96,6 +104,10 @@ export default function OrganizationRequest() {
   const approval = req.review.approval && req.review.approval.requestedBy ? req.review.approval : null;
   const proposedByMe = !!approval && String(approval.requestedBy) === String(admin?.id);
   const open = req.status === "submitted";
+  const sentBack = req.review.sentBack && req.review.sentBack.by ? req.review.sentBack : null;
+  // Once sent back, only the person who did that or a platform admin can confirm.
+  const mayConfirm = !approval || !sentBack || String(sentBack.by) === String(admin?.id) || admin?.role === "platform_admin";
+  const video = req.review.checks?.video;
   const transfer = req.type === "ownership_transfer";
   const current = req.files.filter((f) => f.status === "current");
 
@@ -112,7 +124,16 @@ export default function OrganizationRequest() {
         <div className="card" style={{ marginBottom: 14 }}>
           <div className="row" style={{ gap: 8, flexWrap: "wrap" }}><Icon name="shield" size={16} />
             <div style={{ flex: 1, fontSize: 13.5 }}><strong>Approval proposed by {approval.requestedByName}</strong> {fmtDate(approval.requestedAt, true)}. A different admin must confirm it.</div>
+            {!proposedByMe && <button className="btn btn-outline btn-sm" disabled={!!busy} onClick={() => setModal("sendBack")}>Send back</button>}
             {(proposedByMe || admin?.role === "platform_admin") && <button className="btn btn-outline btn-sm" disabled={!!busy} onClick={() => run("cancel", "approve/cancel", {}, "Proposal withdrawn")}>Withdraw proposal</button>}
+          </div>
+        </div>
+      )}
+
+      {open && sentBack && (
+        <div className="card" style={{ marginBottom: 14, borderColor: "var(--amber, #d97706)" }}>
+          <div className="row" style={{ gap: 8, alignItems: "flex-start" }}><Icon name="alert" size={16} />
+            <div style={{ fontSize: 13.5 }}><strong>Sent back by {sentBack.byName}</strong> {fmtDate(sentBack.at, true)}: {sentBack.reason}</div>
           </div>
         </div>
       )}
@@ -137,6 +158,8 @@ export default function OrganizationRequest() {
                 ["Issue date", fmtDate(req.data.issueDate)],
                 ["New expiry date", fmtDate(req.data.expiryDate)],
                 ["Issued by", req.branch.licence.authorityName],
+                ...(req.data.kind ? [["Kind", LICENCE_KIND_LABEL[req.data.kind] || req.data.kind]] as [string, React.ReactNode][] : []),
+                ...(doctorText(req.data.doctor) ? [["New responsible doctor", doctorText(req.data.doctor)]] as [string, React.ReactNode][] : []),
               ]} />
             </div>
           )}
@@ -169,8 +192,15 @@ export default function OrganizationRequest() {
                   ["Number", <span className="num">{req.data.licence?.number}</span>],
                   ["Issue date", fmtDate(req.data.licence?.issueDate)],
                   ["Expiry date", fmtDate(req.data.licence?.expiryDate)],
+                  ...(req.data.services ? [["Kind", LICENCE_KIND_LABEL[req.data.licence?.kind] || ""], ["Responsible doctor", doctorText(req.data.doctor)]] as [string, React.ReactNode][] : []),
                 ]} />
               </div>
+              {req.data.services && (
+                <div className="card" style={{ marginBottom: 14 }}>
+                  <h3 style={{ marginTop: 0 }}>Services</h3>
+                  <KV rows={serviceRows(req.data.services)} />
+                </div>
+              )}
             </>
           )}
           {transfer && (
@@ -189,7 +219,8 @@ export default function OrganizationRequest() {
           <div className="card" style={{ marginBottom: 14 }}>
             <h3 style={{ marginTop: 0 }}>Documents</h3>
             <div className="muted" style={{ fontSize: 12.5, marginBottom: 8 }}><Icon name="lock" size={13} /> Links work for 2 minutes on the device that opens them first. Every opening is recorded.</div>
-            {current.length === 0 && <div className="faint" style={{ fontSize: 13 }}>No documents yet.</div>}
+            {req.identityErasedAt && <div className="faint" style={{ fontSize: 12.5 }}>The CNIC pictures were deleted {fmtDate(req.identityErasedAt)}, to protect the person's identity.</div>}
+            {current.length === 0 && !req.identityErasedAt && <div className="faint" style={{ fontSize: 13 }}>No documents yet.</div>}
             {current.map((f) => (
               <div key={f.id} className="row" style={{ padding: "8px 0", borderTop: "1px solid var(--border)" }}>
                 <Icon name="file" size={16} />
@@ -197,7 +228,7 @@ export default function OrganizationRequest() {
                 <button className="btn btn-outline btn-sm" onClick={() => openFile(f)}><Icon name="eye" size={14} />Open</button>
               </div>
             ))}
-            {req.missingFiles.length > 0 && <div className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>Still missing: {req.missingFiles.map((m) => m.label).join(", ")}</div>}
+            {req.missingFiles.length > 0 && !req.identityErasedAt && <div className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>Still missing: {req.missingFiles.map((m) => m.label).join(", ")}</div>}
           </div>
         </div>
         <div>
@@ -205,9 +236,10 @@ export default function OrganizationRequest() {
             <div className="card" style={{ marginBottom: 14 }}>
               <h3 style={{ marginTop: 0 }}>Decision</h3>
               <div style={{ display: "grid", gap: 8 }}>
-                <button className="btn btn-primary" disabled={!!busy || proposedByMe} onClick={() => setModal("approve")}>
+                <button className="btn btn-primary" disabled={!!busy || proposedByMe || !mayConfirm} onClick={() => setModal("approve")}>
                   <Icon name="check" size={15} />{transfer && req.twoPersonApproval ? (approval ? (proposedByMe ? "Waiting for a second admin" : "Confirm approval") : "Propose approval") : "Approve"}
                 </button>
+                {!mayConfirm && !proposedByMe && <div className="muted" style={{ fontSize: 13 }}>Only {sentBack?.byName} or a platform admin can confirm it.</div>}
                 <button className="btn btn-danger" disabled={!!busy} onClick={() => setModal("reject")}><Icon name="ban" size={15} />Reject</button>
               </div>
             </div>
@@ -216,6 +248,7 @@ export default function OrganizationRequest() {
             <div className="card" style={{ marginBottom: 14 }}>
               <h3 style={{ marginTop: 0 }}>{req.status === "approved" ? "Approved" : "Rejected"}</h3>
               <div style={{ fontSize: 13.5 }}>By {req.review.decidedByName} on {fmtDate(req.review.decidedAt, true)}{req.review.note ? `. Note: ${req.review.note}` : ""}</div>
+              {video && <div className="muted" style={{ fontSize: 13, marginTop: 4 }}>Video check by {video.byName}: call on {fmtDate(video.at, true)}, {VIDEO_METHODS.find((m) => m.key === video.method)?.label || video.method}. At the branch, original licence shown.</div>}
             </div>
           )}
           <div className="card">
@@ -230,6 +263,8 @@ export default function OrganizationRequest() {
         </div>
       </div>
 
+      <SendBackModal open={modal === "sendBack"} busy={busy === "sendBack"} onClose={() => setModal("")}
+        onSubmit={async (reason) => { if (await run("sendBack", "approve/send-back", { reason }, "Sent back to the reviewer")) setModal(""); }} />
       <ApproveModal open={modal === "approve"} req={req} busy={busy === "approve"} onClose={() => setModal("")}
         onSubmit={async (body) => { if (await run("approve", "approve", body, transfer && req.twoPersonApproval && !approval ? "Proposed; waiting for a second admin" : "Approved")) setModal(""); }} />
       <Modal open={modal === "reject"} title="Reject this request" onClose={() => setModal("")}
@@ -260,13 +295,18 @@ function ApproveModal({ open, req, busy, onClose, onSubmit }: { open: boolean; r
   useEffect(() => { if (open) { setMethod(""); setReference(""); setTicked(false); } }, [open]);
   const [located, setLocated] = useState(false);
   useEffect(() => { if (open) setLocated(false); }, [open]);
+  // A new blood bank branch also needs a short video call.
+  const [call, setCall] = useState({ when: "", method: "", atBranch: false, originalLicence: false });
+  useEffect(() => { if (open) setCall({ when: "", method: "", atBranch: false, originalLicence: false }); }, [open]);
   const branch = req.type === "new_branch";
+  const video = branch && !!req.videoRequired;
+  const called = !video || (!!call.when && !!call.method && call.atBranch && call.originalLicence);
   const renewal = req.type === "licence_renewal" || branch;
-  const ready = renewal ? !!method && ticked && (!branch || located) : ticked;
+  const ready = renewal ? !!method && ticked && (!branch || located) && called : ticked;
   return (
     <Modal open={open} title={branch ? "Approve the new branch" : renewal ? "Approve the licence renewal" : "Approve the ownership transfer"} onClose={onClose}
       footer={<><button className="btn btn-outline" onClick={onClose}>Cancel</button>
-        <button className="btn btn-primary" disabled={!ready || busy} onClick={() => onSubmit(branch ? { method, reference, documentMatches: true, locationVerified: true } : renewal ? { method, reference, documentMatches: true } : { identityVerified: true })}>{busy ? "Saving…" : "Approve"}</button></>}>
+        <button className="btn btn-primary" disabled={!ready || busy} onClick={() => onSubmit(branch ? { method, reference, documentMatches: true, locationVerified: true, ...(video ? { video: { at: new Date(call.when).toISOString(), method: call.method, atBranch: true, originalLicence: true } } : {}) } : renewal ? { method, reference, documentMatches: true } : { identityVerified: true })}>{busy ? "Saving…" : "Approve"}</button></>}>
       {renewal ? (
         <div style={{ display: "grid", gap: 12 }}>
           <Field label="How was the renewed licence confirmed?">
@@ -275,6 +315,15 @@ function ApproveModal({ open, req, busy, onClose, onSubmit }: { open: boolean; r
           <Field label="Reference (optional)"><input className="input" maxLength={120} value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
           <label className="row" style={{ gap: 8, fontSize: 13.5 }}><input type="checkbox" checked={ticked} onChange={(e) => setTicked(e.target.checked)} />The uploaded copy matches the number and dates</label>
           {branch && <label className="row" style={{ gap: 8, fontSize: 13.5 }}><input type="checkbox" checked={located} onChange={(e) => setLocated(e.target.checked)} />The address and map pin match the licensed premises</label>}
+          {video && (
+            <div style={{ display: "grid", gap: 10, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
+              <strong style={{ fontSize: 13.5 }}>Short video call at the branch</strong>
+              <Field label="When was the call?" hint="Your local time, in the last 60 days."><input className="input" type="datetime-local" value={call.when} onChange={(e) => setCall((c) => ({ ...c, when: e.target.value }))} /></Field>
+              <Field label="How?"><select className="select" value={call.method} onChange={(e) => setCall((c) => ({ ...c, method: e.target.value }))}><option value="">Choose</option>{VIDEO_METHODS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</select></Field>
+              <label className="row" style={{ gap: 8, fontSize: 13.5 }}><input type="checkbox" checked={call.atBranch} onChange={(e) => setCall((c) => ({ ...c, atBranch: e.target.checked }))} />The call was taken at the new branch</label>
+              <label className="row" style={{ gap: 8, fontSize: 13.5 }}><input type="checkbox" checked={call.originalLicence} onChange={(e) => setCall((c) => ({ ...c, originalLicence: e.target.checked }))} />They showed the original licence</label>
+            </div>
+          )}
           <div className="faint" style={{ fontSize: 12 }}>{branch ? "The branch becomes active and gets its own public listing." : `${req.organization?.type === "ambulance" ? "An ambulance service" : req.organization?.type === "hospital" ? "A hospital" : "A blood bank"} suspended only because its licence expired becomes active again.`}</div>
         </div>
       ) : (

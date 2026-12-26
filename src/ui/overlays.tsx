@@ -1,5 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Icon from "./Icon";
+
+// Drawn on the body: inside a page, an animated parent would make "fixed" mean the page
+// instead of the window, and a dialog on a long page would open out of sight.
+const onTop = (node: React.ReactElement) => createPortal(node, document.body);
 
 /* ----------------------------- Modal ----------------------------- */
 export function Modal({
@@ -14,7 +19,7 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  return onTop(
     <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
         <div className="modal-head">
@@ -42,7 +47,7 @@ export function Drawer({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
   if (!open) return null;
-  return (
+  return onTop(
     <div className="drawer-wrap" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <aside className="drawer" role="dialog" aria-modal="true">
         <div className="drawer-head">

@@ -47,7 +47,7 @@ function application(over = {}) {
   };
 }
 
-async function open(path, { admin = { id: "me1", name: "Sara", role: "medical_reviewer" }, routes = {} } = {}) {
+async function open(path, { admin = { id: "me1", name: "Sara", role: "medical_reviewer" }, permissions = ["approve_verification", "suspend_organizations", "monitor_organizations"], routes = {} } = {}) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   const errors = [];
   const posts = [];
@@ -59,7 +59,7 @@ async function open(path, { admin = { id: "me1", name: "Sara", role: "medical_re
     if (req.method() === "POST") posts.push({ path: url.pathname, body: req.postDataJSON() });
     const hit = Object.entries(routes).find(([k]) => `${req.method()} ${url.pathname}`.startsWith(k));
     if (hit) body = typeof hit[1] === "function" ? hit[1](req, url) : hit[1];
-    else if (url.pathname.endsWith("/auth/me")) body = { success: true, admin: { ...admin, email: "a@x", permissions: ["approve_verification"] } };
+    else if (url.pathname.endsWith("/auth/me")) body = { success: true, admin: { ...admin, email: "a@x", permissions } };
     else if (url.pathname.endsWith("/organization-applications/config")) body = { success: true, config };
     await route.fulfill({ status: body.__status || 200, contentType: "application/json", body: JSON.stringify(body) });
   });
@@ -240,7 +240,8 @@ test("verified blood banks: flags, detail and report", async () => {
   await page.getByText("City Blood Bank").first().click();
   await page.getByText("Levels follow the units recorded in the branch inventory.").waitFor();
   await page.getByText("O+ Some · 6").waitFor();
-  assert.ok(await page.getByRole("link", { name: "Application, suspend or reinstate" }).isVisible());
+  assert.ok(await page.getByRole("link", { name: "Open application" }).isVisible());
+  assert.equal(await page.getByRole("button", { name: "Pause branch" }).count(), 0, "not while the new Blood Bank is off");
   await page.goto(`${base}/blood-banks?tab=report`);
   await page.getByText("60%").waitFor();
   await page.getByText("Not in stock: 1").waitFor();
@@ -292,7 +293,7 @@ test("ambulance services: flags, vehicle check needs a Rescue 1122 method, detai
   await page.goto(`${base}/ambulance-services/o2`);
   await page.getByText("Chest pain or heart").waitFor();
   await page.getByText("Waiting for our check").first().waitFor();
-  assert.ok(await page.getByRole("link", { name: "Application, suspend or reinstate" }).isVisible());
+  assert.ok(await page.getByRole("link", { name: "Open application" }).isVisible());
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -339,7 +340,7 @@ test("hospitals: flags, patient requests without patient details, detail shows d
   await page.getByText("ICU: 2/10 free").waitFor();
   await page.getByText("Rs 12000–18000").waitFor();
   await page.getByText("Needs a referral").waitFor();
-  assert.ok(await page.getByRole("link", { name: "Application, suspend or reinstate" }).isVisible());
+  assert.ok(await page.getByRole("link", { name: "Open application" }).isVisible());
   assert.deepEqual(errors, []);
   await page.close();
 });
@@ -376,6 +377,189 @@ test("provider chat reports: list, drawer hides photos, dismiss posts the action
   const post = posts.find((p) => p.path === "/admin/service-chat-reports/r1/resolve");
   assert.ok(post, "resolve was posted");
   assert.equal(post.body.action, "dismiss");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+// ---- the new Blood Bank: second decision, licence status, permissions ----------------------
+
+const SECOND = [{ key: "licence", label: "The licence matches the form" }, { key: "video", label: "The video call confirmed the person" }, { key: "location", label: "The pin is the place on the licence" }];
+const fullConfig = { ...config, secondChecks: SECOND, correctable: { licence: ["number", "kind"], services: ["components"], doctor: ["pmdcNumber"] } };
+const OMAR = { requestedBy: "other", requestedByName: "Omar", requestedAt: "2026-12-22T10:00:00Z" };
+const newForm = (over = {}, review = {}) => application({
+  form: 2, newBloodBank: true, type: "bloodbank", secondChecks: SECOND.map((c) => c.key), doctor: { fullName: "Dr Sana Malik", pmdcNumber: "12345-P" },
+  services: { components: ["whole_blood", "platelets"], facilities: ["parking"], hospitalBased: true, parentHospital: "Jinnah Hospital", email: "info@bank.pk", website: "", secondPhone: "" },
+  ...over, review: { ...application().review, ...review },
+});
+const shot = (page, name) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }) : null);
+
+test("the second admin confirms three points of a new blood bank", async () => {
+  const app = newForm({}, { assignedTo: "other", approval: OMAR });
+  const { page, errors, posts } = await open("/organization-applications/a1", { routes: {
+    "GET /admin/organization-applications/config": { success: true, config: fullConfig },
+    "GET /admin/organization-applications/a1": { success: true, application: app },
+    "POST /admin/organization-applications/a1/approve/confirm": { success: true, application: { ...app, status: "approved", organizationRecord: { ...app.organizationRecord, status: "verified", standing: "active" } } },
+  } });
+  await page.getByText("Whole blood, Platelets").waitFor();
+  assert.ok(await page.getByText("Dr Sana Malik, PMDC 12345-P").isVisible());
+  assert.ok(await page.getByText("Jinnah Hospital").isVisible());
+  await page.getByRole("button", { name: "Confirm approval" }).click();
+  const dialog = page.getByRole("dialog");
+  const ok = dialog.getByRole("button", { name: "Confirm approval" });
+  await dialog.getByLabel(SECOND[0].label).check();
+  await dialog.getByLabel(SECOND[1].label).check();
+  assert.ok(await ok.isDisabled());
+  await dialog.getByLabel(SECOND[2].label).check();
+  await shot(page, "confirm");
+  await ok.click();
+  await page.getByText("Verified", { exact: true }).waitFor();
+  assert.deepEqual(posts.at(-1).body, { revision: 7, confirmations: { licence: true, video: true, location: true } });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("send back: a reason is needed; afterwards only that admin or a platform admin can confirm", async () => {
+  const back = { by: "me1", byName: "Sara", at: "2026-12-23T10:00:00Z", reason: "The pin is on another street" };
+  const app = newForm({}, { assignedTo: "other", approval: OMAR });
+  const routes = (a) => ({ "GET /admin/organization-applications/config": { success: true, config: fullConfig }, "GET /admin/organization-applications/a1": { success: true, application: a }, "POST /admin/organization-applications/a1/approve/send-back": { success: true, application: newForm({}, { assignedTo: "other", sentBack: back }) } });
+  let { page, errors, posts } = await open("/organization-applications/a1", { routes: routes(app) });
+  await page.getByRole("button", { name: "Send back" }).click();
+  const send = page.getByRole("dialog").getByRole("button", { name: "Send back" });
+  assert.ok(await send.isDisabled());
+  await page.getByRole("dialog").locator("textarea").fill(back.reason);
+  await send.click();
+  await page.getByText("Sent back by Sara").waitFor();
+  assert.deepEqual(posts.at(-1).body, { revision: 7, reason: back.reason });
+  assert.equal(await page.getByRole("button", { name: "Confirm approval" }).count(), 0);
+  await shot(page, "sent-back");
+  await page.close();
+
+  const again = newForm({}, { assignedTo: "other", approval: OMAR, sentBack: back });
+  ({ page } = await open("/organization-applications/a1", { admin: { id: "third", name: "Zain", role: "medical_reviewer" }, routes: routes(again) }));
+  await page.getByText("Only Sara or a platform admin can confirm it.").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Confirm approval" }).count(), 0);
+  await page.close();
+  ({ page } = await open("/organization-applications/a1", { admin: { id: "boss", name: "Head", role: "platform_admin" }, routes: routes(again) }));
+  await page.getByRole("button", { name: "Confirm approval" }).waitFor();
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("corrections offer the new fields only on the new form", async () => {
+  for (const [app, n] of [[newForm(), 1], [application(), 0]]) {
+    const { page, errors } = await open("/organization-applications/a1", { routes: { "GET /admin/organization-applications/config": { success: true, config: fullConfig }, "GET /admin/organization-applications/a1": { success: true, application: app } } });
+    await page.getByRole("button", { name: "Request corrections" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Licence number").waitFor();
+    for (const label of ["Blood components", "PMDC number", "Kind of licence"]) assert.equal(await dialog.getByLabel(label).count(), n, label);
+    assert.deepEqual(errors, []);
+    await page.close();
+  }
+});
+
+test("suspending: a reason, and the choice to stop collections; an expired licence is not a suspension", async () => {
+  const org = { id: "o1", status: "verified", standing: "licence_expired", verifiedAt: "2026-01-01", suspension: { reason: "", code: "", at: null } };
+  const app = newForm({ status: "approved", organizationRecord: org, documents: [{ id: "d1", kind: "cnic_front", status: "erased", mimeType: "image/png", bytes: 1, uploadedAt: "2026-01-01", erasedAt: "2026-02-01" }] });
+  const suspended = { ...app, organizationRecord: { ...org, status: "suspended", standing: "suspended", suspension: { reason: "Unsafe storage found", code: "admin", at: "2026-12-22T00:00:00Z", by: "me1", stopCollections: true } } };
+  const { page, errors, posts } = await open("/organization-applications/a1", { routes: {
+    "GET /admin/organization-applications/a1": { success: true, application: app },
+    "POST /admin/organization-applications/a1/suspend": { success: true, application: suspended },
+  } });
+  await page.getByText("Licence expired", { exact: true }).first().waitFor();
+  assert.ok(await page.getByText("This is not a suspension").isVisible());
+  assert.ok(await page.getByText("The CNIC pictures were deleted").isVisible());
+  await page.getByRole("button", { name: "Suspend" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("textarea").fill("Unsafe storage found");
+  await dialog.getByLabel("Also stop collection of blood already held").check();
+  const box = await dialog.boundingBox();
+  assert.ok(box.y >= 0 && box.y + box.height <= 1000, "the whole dialog is on the screen");
+  await shot(page, "suspend");
+  await dialog.getByRole("button", { name: "Suspend" }).click();
+  await page.getByText("You suspended it, so a colleague has to reinstate it.").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Reinstate" }).count(), 0);
+  assert.deepEqual(posts.at(-1).body, { revision: 7, reason: "Unsafe storage found", stopCollections: true });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("the queue has a Licence expired tab and shows what was sent back", async () => {
+  const row = { id: "a1", type: "bloodbank", status: "approved", organizationStatus: "verified", standing: "licence_expired", name: "City Blood Bank", legalName: "City Blood Bank", city: "Lahore", province: "Punjab", licenceNumber: "P/1", licenceExpiry: "2026-12-01", submittedAt: "2026-01-01", resubmittedAt: null, waitingSince: "2026-01-01", flags: [], reviewer: "Omar", video: null, decidedAt: "2026-01-05" };
+  const back = { ...row, id: "a2", name: "Noor Blood Bank", status: "in_review", organizationStatus: "under_review", standing: "under_review", sentBack: true, approvalProposedBy: "" };
+  const { page, errors } = await open("/organization-applications?tab=licence_expired", { routes: { "GET /admin/organization-applications": (_r, url) => ({ success: true, items: url.pathname.endsWith("config") ? [] : [row, back], total: 2, page: 1, limit: 25, counts: { licence_expired: 1 }, config }) } });
+  await page.getByText("Noor Blood Bank").first().waitFor();
+  assert.ok(await page.locator("table").getByText("Licence expired", { exact: true }).isVisible());
+  assert.ok(await page.locator("table").getByText("Sent back", { exact: true }).isVisible());
+  assert.ok(await page.locator("table").getByText("In review", { exact: true }).isVisible());
+  await shot(page, "queue");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("a new blood bank branch also needs the video call", async () => {
+  const req = {
+    id: "r9", type: "new_branch", status: "submitted", revision: 2, videoRequired: true,
+    organization: { id: "o1", type: "bloodbank", name: "City Blood Bank", legalName: "City", status: "verified", suspension: { reason: "", code: "", at: null }, applicationId: "a1" },
+    branch: null, requestedBy: { name: "Ayesha", email: "a@x", phone: "" }, requestedByAdminName: "", currentOwner: null, target: null,
+    data: { branch: { name: "Gulberg", phone: "042 1", province: "Punjab", city: "Lahore", fullAddress: "9 Main Blvd", open24h: true, operatingDays: ["Mon"] }, licence: { number: "PBTA/G/1", issueDate: "2026-11-01", expiryDate: "2028-11-01", kind: "provisional" }, services: { components: ["plasma"] }, doctor: { fullName: "Dr Sana Malik", pmdcNumber: "1-P" } },
+    files: [], missingFiles: [], review: { decidedAt: null, decidedByName: "", note: "", checks: {} }, twoPersonApproval: false, flags: [], history: [], submittedAt: "2026-12-21", createdAt: "2026-12-20",
+  };
+  const { page, errors, posts } = await open("/organization-requests/r9", { routes: { "GET /admin/organization-requests/r9": { success: true, request: req }, "POST /admin/organization-requests/r9/approve": { success: true, request: { ...req, status: "approved", review: { ...req.review, decidedByName: "Sara", decidedAt: "2026-12-22", checks: { video: { byName: "Sara", at: "2026-12-22T09:00:00Z", method: "zoom" } } } } } } });
+  await page.getByText("Provisional").waitFor();
+  assert.ok(await page.getByText("Plasma").isVisible());
+  await page.getByRole("button", { name: "Approve" }).first().click();
+  const dialog = page.getByRole("dialog");
+  const ok = dialog.getByRole("button", { name: "Approve" });
+  await dialog.locator("select").first().selectOption("pbta_phone");
+  await dialog.getByRole("checkbox").nth(0).check();
+  await dialog.getByRole("checkbox").nth(1).check();
+  assert.ok(await ok.isDisabled(), "the call isn't recorded yet");
+  await dialog.locator("input[type=datetime-local]").fill("2026-12-22T14:00");
+  await dialog.locator("select").nth(1).selectOption("zoom");
+  await dialog.getByLabel("The call was taken at the new branch").check();
+  assert.ok(await ok.isDisabled());
+  await dialog.getByLabel("They showed the original licence").check();
+  await shot(page, "branch-video");
+  await ok.click();
+  await page.getByText("Video check by Sara").waitFor();
+  const { video } = posts.at(-1).body;
+  assert.deepEqual([video.method, video.atBranch, video.originalLicence, new Date(video.at).getTime()], ["zoom", true, true, new Date("2026-12-22T14:00").getTime()]);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+const branch = (over) => ({ id: "b1", name: "Main", isMain: true, status: "active", city: "Lahore", fullAddress: "12 Mall Road", phone: "042", location: null, licence: { number: "P/1", expiryDate: "2027-01-03", daysLeft: 12 }, listed: true, hiddenReason: "", listingId: "l1", stock: [], stockUpdatedAt: null, hasUnits: false, unitsByGroup: {}, closedReason: "", paused: false, pausedByOwner: null, pausedByPlatform: null, ...over });
+const oversight = (branches) => ({ success: true, newBloodBank: true, organization: { id: "o1", applicationId: "a1", name: "City Blood Bank", legalName: "City", legalForm: "trust", registrationNumber: "", province: "Punjab", status: "verified", standing: "active", verifiedAt: null, suspension: null }, branches, team: [{ id: "m1", name: "Ayesha Khan", email: "", phone: "", role: "owner", branchIds: [], since: "2026-12-01" }], requests: [{ id: "r1", type: "new_branch", status: "submitted", open: true, createdAt: "2026-12-20" }], reservations30d: { byStatus: {}, medianAnswerMinutes: null }, stock30d: [], activity: [] });
+
+test("one branch: paused with a reason, resumed by somebody else", async () => {
+  const by = (who) => ({ at: "2026-12-22T10:00:00Z", reason: "Complaint about storage", by: who, stopCollections: false });
+  const { page, errors, posts } = await open("/blood-banks/o1", { routes: { "GET /admin/organization-oversight/o1": oversight([branch(), branch({ id: "b2", name: "Gulberg", isMain: false, listed: false, pausedByPlatform: by("other") }), branch({ id: "b3", name: "Cantt", isMain: false, listed: false, pausedByPlatform: by("me1") })]) } });
+  await page.getByText("You paused it, so a colleague has to resume it.").waitFor();
+  assert.equal(await page.getByRole("button", { name: "Resume branch" }).count(), 1);
+  await shot(page, "branches");
+  await page.getByRole("button", { name: "Pause branch" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("textarea").fill("Complaint about storage");
+  await dialog.getByRole("button", { name: "Pause branch" }).click();
+  await page.getByText("Branch paused").waitFor();
+  assert.deepEqual(posts.at(-1), { path: "/admin/organization-oversight/o1/branches/b1/pause", body: { reason: "Complaint about storage", stopCollections: false } });
+  await page.getByRole("button", { name: "Resume branch" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Resume" }).click();
+  await page.getByText("Branch resumed").waitFor();
+  assert.equal(posts.at(-1).path, "/admin/organization-oversight/o1/branches/b2/resume");
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("someone who only monitors sees the pages but no action, link or menu entry they can't use", async () => {
+  const { page, errors } = await open("/blood-banks/o1", { permissions: ["monitor_organizations"], routes: { "GET /admin/organization-oversight/o1": oversight([branch(), branch({ id: "b2", name: "Gulberg", pausedByPlatform: { at: "2026-12-22T10:00:00Z", reason: "Complaint about storage", by: "other" } })]), "GET /admin/ambulance-oversight": { success: true, items: [], total: 0, page: 1, limit: 50 } } });
+  await page.getByText("Paused by the platform").waitFor();
+  for (const name of ["Suspend", "Pause branch", "Resume branch"]) assert.equal(await page.getByRole("button", { name }).count(), 0, name);
+  for (const name of ["Open application", "New branch", "Organization applications", "Organization requests"]) assert.equal(await page.getByRole("link", { name }).count(), 0, name);
+  assert.equal(await page.getByRole("link", { name: "Verified blood banks" }).first().isVisible(), true);
+  await page.goto(`${base}/ambulance-services?tab=vehicles`);
+  await page.getByText("Ambulance services appear here once they are verified.").waitFor();
+  assert.equal(await page.getByText("Vehicles to check", { exact: true }).count(), 1, "the count, not the tab");
   assert.deepEqual(errors, []);
   await page.close();
 });

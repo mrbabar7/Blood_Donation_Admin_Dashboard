@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { adminApi } from "../api/admin";
 import { Empty, PageHeader, SkeletonRows, Stat, useLoad } from "../ui/kit";
 import { fmtDate, timeAgo } from "../ui/format";
+import { OversightActions, RequestLink, Suspension } from "../components/OrganizationStanding";
 import { flagClass, minutes } from "./BloodBankOversight";
 import { KIND, TripRow, TripsTable, ambulanceFlagLabel } from "./AmbulanceOversight";
 import type { Flag } from "./BloodBankOversight";
@@ -15,7 +16,7 @@ type Vehicle = {
   registration: { number: string; expiryDate: string; daysLeft: number }; verification: { status: string; note: string };
 };
 type Detail = {
-  organization: { id: string; applicationId: string; name: string; legalName: string; registrationNumber: string; province: string; status: string; verifiedAt: string | null; suspension: { reason: string; code: string; at: string | null } | null };
+  organization: { id: string; applicationId: string; name: string; legalName: string; registrationNumber: string; province: string; status: string; verifiedAt: string | null; suspension: Suspension | null };
   flags: Flag[];
   stations: { id: string; name: string; city: string; phone: string; isMain: boolean; status: string; licence: { number: string; expiryDate: string; daysLeft: number }; listed: boolean; vehicles: number }[];
   vehicles: Vehicle[];
@@ -54,7 +55,7 @@ export default function AmbulanceOversightDetail() {
       <PageHeader
         title={o.name}
         subtitle={`${o.legalName} · ${o.province}${o.registrationNumber ? ` · Reg. ${o.registrationNumber}` : ""}${o.verifiedAt ? ` · Verified ${fmtDate(o.verifiedAt)}` : ""}`}
-        actions={<Link className="btn btn-outline" to={`/organization-applications/${o.applicationId}`}>Application, suspend or reinstate</Link>}
+        actions={<OversightActions org={o} collections={false} onDone={load.reload} />}
       />
       {o.status === "suspended" && o.suspension && (
         <div className="card" style={{ borderColor: "var(--crimson)", marginBottom: 16 }}>
@@ -146,7 +147,7 @@ export default function AmbulanceOversightDetail() {
             <table className="table">
               <tbody>
                 {d.requests.map((r) => (
-                  <tr key={r.id}><td><Link to={`/organization-requests/${r.id}`}>{REQ[r.type] || r.type}</Link></td><td>{r.status.replace(/_/g, " ")}</td><td>{fmtDate(r.createdAt)}</td></tr>
+                  <tr key={r.id}><td><RequestLink id={r.id}>{REQ[r.type] || r.type}</RequestLink></td><td>{r.status.replace(/_/g, " ")}</td><td>{fmtDate(r.createdAt)}</td></tr>
                 ))}
               </tbody>
             </table>

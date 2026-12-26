@@ -21,9 +21,9 @@ export const NAV: NavGroup[] = [
     { label: "Request cases", to: "/cases", icon: "alert", perm: "handle_cases", keywords: "needs attention failure appeal evidence restriction outcome admin review" },
     { label: "Organization applications", to: "/organization-applications", icon: "drop", perm: "approve_verification", badge: "pendingVerification", keywords: "blood bank ambulance hospital phc rescue 1122 verify pbta licence video call approve reject corrections organization applications verification queue organisations" },
     { label: "Organization requests", to: "/organization-requests", icon: "key", perm: "approve_verification", keywords: "licence renewal ownership transfer owner organization requests" },
-    { label: "Verified blood banks", to: "/blood-banks", icon: "drop", perm: "approve_verification", keywords: "blood banks oversight monitoring stock reservations report licence verified organizations" },
-    { label: "Verified ambulance services", to: "/ambulance-services", icon: "truck", perm: "approve_verification", keywords: "ambulance oversight fleet vehicles rescue 1122 registration drivers dispatch trips emergency verified organizations" },
-    { label: "Verified hospitals", to: "/hospital-services", icon: "hospital", perm: "approve_verification", keywords: "hospital oversight departments services beds patient requests phc punjab healthcare commission licence verified organizations" },
+    { label: "Verified blood banks", to: "/blood-banks", icon: "drop", perm: "monitor_organizations", keywords: "blood banks oversight monitoring stock reservations report licence verified organizations" },
+    { label: "Verified ambulance services", to: "/ambulance-services", icon: "truck", perm: "monitor_organizations", keywords: "ambulance oversight fleet vehicles rescue 1122 registration drivers dispatch trips emergency verified organizations" },
+    { label: "Verified hospitals", to: "/hospital-services", icon: "hospital", perm: "monitor_organizations", keywords: "hospital oversight departments services beds patient requests phc punjab healthcare commission licence verified organizations" },
   ]},
   { title: "Locations", items: [
     { label: "Regions & cities", to: "/regions", icon: "pin", perm: "view_donors_requests", keywords: "provinces districts" },

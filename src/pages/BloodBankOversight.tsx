@@ -11,7 +11,7 @@ import { errMsg, fmtDate, timeAgo } from "../ui/format";
 // suspending and reinstating stay on the application page.
 export type Flag = { code: string; severity: "critical" | "warning" | "info"; data: Record<string, any> };
 type Row = {
-  id: string; applicationId: string; name: string; legalName: string; province: string; status: string; verifiedAt: string | null; ownerName: string;
+  id: string; applicationId: string; name: string; legalName: string; province: string; status: string; standing?: string; verifiedAt: string | null; ownerName: string;
   branches: number; listed: number; team: number; licenceDaysLeft: number | null; oldestStockAt: number | null; pending: number; held: number; slow: number; unitsInStock: number; flags: Flag[];
 };
 type ListData = { items: Row[]; total: number; page: number; limit: number; totals: { organizations: number; suspended: number; needsAttention: number; pendingReservations: number; slowReservations: number } };

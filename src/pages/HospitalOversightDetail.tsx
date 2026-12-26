@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { adminApi } from "../api/admin";
 import { Empty, PageHeader, SkeletonRows, Stat, useLoad } from "../ui/kit";
 import { fmtDate, timeAgo } from "../ui/format";
+import { OversightActions, RequestLink, Suspension } from "../components/OrganizationStanding";
 import { flagClass, minutes } from "./BloodBankOversight";
 import type { Flag } from "./BloodBankOversight";
 import { CareRow, CareStats, CareTable, MODE, hospitalFlagLabel } from "./HospitalOversight";
@@ -14,7 +15,7 @@ type Service = { id: string; name: string; mode: string; accepting: boolean; ava
 type Department = { id: string; name: string; phone: string; hours: string; services: Service[] };
 type Beds = { beds: { kind: string; label: string; total: number; free: number }[]; reportedAt: string | null; stale: boolean; updatedByName: string };
 type Detail = {
-  organization: { id: string; applicationId: string; name: string; legalName: string; registrationNumber: string; province: string; status: string; verifiedAt: string | null; suspension: { reason: string; code: string; at: string | null } | null };
+  organization: { id: string; applicationId: string; name: string; legalName: string; registrationNumber: string; province: string; status: string; verifiedAt: string | null; suspension: Suspension | null };
   flags: Flag[];
   branches: { id: string; name: string; city: string; phone: string; isMain: boolean; status: string; licence: { number: string; expiryDate: string; daysLeft: number }; listed: boolean; departments: Department[]; beds: Beds }[];
   team: { name: string; role: string; since: string }[];
@@ -57,7 +58,7 @@ export default function HospitalOversightDetail() {
       <PageHeader
         title={o.name}
         subtitle={`${o.legalName} · ${o.province}${o.registrationNumber ? ` · Reg. ${o.registrationNumber}` : ""}${o.verifiedAt ? ` · Verified ${fmtDate(o.verifiedAt)}` : ""}`}
-        actions={<Link className="btn btn-outline" to={`/organization-applications/${o.applicationId}`}>Application, suspend or reinstate</Link>}
+        actions={<OversightActions org={o} collections={false} onDone={load.reload} />}
       />
       {o.status === "suspended" && o.suspension && (
         <div className="card" style={{ borderColor: "var(--crimson)", marginBottom: 16 }}>
@@ -154,7 +155,7 @@ export default function HospitalOversightDetail() {
             <table className="table">
               <tbody>
                 {d.organizationRequests.map((x) => (
-                  <tr key={x.id}><td><Link to={`/organization-requests/${x.id}`}>{REQ[x.type] || x.type}</Link></td><td>{x.status.replace(/_/g, " ")}</td><td>{fmtDate(x.createdAt)}</td></tr>
+                  <tr key={x.id}><td><RequestLink id={x.id}>{REQ[x.type] || x.type}</RequestLink></td><td>{x.status.replace(/_/g, " ")}</td><td>{fmtDate(x.createdAt)}</td></tr>
                 ))}
               </tbody>
             </table>

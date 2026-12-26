@@ -5,16 +5,17 @@ import { useLiveRefresh } from "../context/useLiveRefresh";
 import Icon from "../ui/Icon";
 import { Empty, PageHeader, Pager, SearchInput, SkeletonRows, Tabs, useDebounced, useLoad } from "../ui/kit";
 import { fmtDate, timeAgo } from "../ui/format";
+import { standingBadge } from "../components/OrganizationStanding";
 
 // Blood Bank applications waiting for review, being reviewed, and decided (feature F2).
 export type QueueRow = {
-  id: string; type?: string; status: string; organizationStatus: string | null; name: string; legalName: string; city: string; province: string;
+  id: string; type?: string; status: string; organizationStatus: string | null; standing?: string | null; sentBack?: boolean; approvalProposedBy?: string; name: string; legalName: string; city: string; province: string;
   licenceNumber: string; licenceExpiry: string; submittedAt: string; resubmittedAt: string | null; waitingSince: string;
   flags: string[]; reviewer: string; video: { status: string; scheduledAt: string | null } | null; decidedAt: string | null;
 };
 type Data = { items: QueueRow[]; total: number; page: number; limit: number; counts: Record<string, number> };
 
-type Tab = "new" | "in_review" | "awaiting_approval" | "video" | "waiting" | "approved" | "rejected" | "suspended" | "withdrawn";
+type Tab = "new" | "in_review" | "awaiting_approval" | "video" | "waiting" | "approved" | "rejected" | "suspended" | "licence_expired" | "withdrawn";
 const TABS: { key: Tab; label: string; hot?: boolean }[] = [
   { key: "new", label: "New", hot: true },
   { key: "in_review", label: "In review" },
@@ -24,6 +25,7 @@ const TABS: { key: Tab; label: string; hot?: boolean }[] = [
   { key: "approved", label: "Verified" },
   { key: "rejected", label: "Rejected" },
   { key: "suspended", label: "Suspended" },
+  { key: "licence_expired", label: "Licence expired" },
   { key: "withdrawn", label: "Withdrawn" },
 ];
 
@@ -93,8 +95,7 @@ export default function OrganizationApplications() {
                 <th>{working ? "Waiting" : "Decided"}</th><th>Reviewer</th>
               </tr></thead>
               <tbody>{items.map((x) => {
-                const badge = STATUS_BADGE[x.status] || { label: x.status, cls: "badge-muted" };
-                const suspended = x.organizationStatus === "suspended";
+                const badge = (x.status === "approved" && standingBadge(x.standing, x.organizationStatus)) || STATUS_BADGE[x.status] || { label: x.status, cls: "badge-muted" };
                 const waited = daysSince(x.waitingSince);
                 return (
                   <tr key={x.id} className="clickable" onClick={() => navigate(`/organization-applications/${x.id}`)}>
@@ -109,7 +110,9 @@ export default function OrganizationApplications() {
                     <td>{x.city}</td>
                     <td><span className="num">{x.licenceNumber}</span><div className="faint" style={{ fontSize: 12 }}>Expires {fmtDate(x.licenceExpiry)}</div></td>
                     <td>
-                      <span className={`badge ${suspended ? "badge-coral" : badge.cls}`}>{suspended ? "Suspended" : badge.label}</span>
+                      <span className={`badge ${badge.cls}`}>{badge.label}</span>
+                      {x.status === "in_review" && x.approvalProposedBy && <div className="faint" style={{ fontSize: 12, marginTop: 3 }}>Proposed by {x.approvalProposedBy}</div>}
+                      {x.status === "in_review" && x.sentBack && !x.approvalProposedBy && <div style={{ fontSize: 12, marginTop: 3, color: "var(--crimson)" }}>Sent back</div>}
                       {x.video?.status === "scheduled" && x.video.scheduledAt && <div className="faint" style={{ fontSize: 12, marginTop: 3 }}>Call {fmtDate(x.video.scheduledAt, true)}</div>}
                     </td>
                     <td style={working && waited >= 3 ? { color: "var(--crimson)", fontWeight: 600 } : undefined}>
