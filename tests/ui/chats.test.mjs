@@ -36,7 +36,7 @@ const thread = {
     { _id: "m3", senderId: "u2", text: "Bad words", createdAt: at, deletedForEveryone: true, removedByStaff: true, deletedAt: at },
   ],
 };
-const report = { id: "r1", reason: "scam", reporterSide: "user", status: "open", createdAt: at, kind: "bloodbank_reservation", organization: { name: "City BB" } };
+const report = { id: "r1", reason: "scam", reporterSide: "user", status: "open", createdAt: at, kind: "bloodbank_request", organization: { name: "City BB" } };
 
 async function open(path) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });

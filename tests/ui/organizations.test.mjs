@@ -216,32 +216,40 @@ const OVERSIGHT_ROW = {
 test("verified blood banks: flags, detail and report", async () => {
   const { page, errors } = await open("/blood-banks", {
     routes: {
+      "GET /admin/organization-oversight/blood-requests": () => ({
+        success: true, hasMore: false,
+        items: [{ id: "q1", number: "BB-7KQ2MX", organizationId: "o1", bankName: "City Blood Bank", branchName: "Main", bloodGroup: "O+", component: "platelets", units: 2, urgency: "urgent", status: "not_provided", closedReason: "needs_doctor_paper", createdAt: "2026-12-22T09:00:00Z", answerMinutes: 12 }],
+      }),
       "GET /admin/organization-oversight/report": () => ({
         success: true,
         report: {
           period: { from: "2026-11-23", to: "2026-12-22" },
-          totals: { organizations: 1, suspended: 0, newlyVerified: 1, reservations: 5, fulfilled: 3, fulfilmentRate: 60, declined: 1, expired: 1, noShow: 0, medianAnswerMinutes: 35, unitsIssued: 6, unitsDiscarded: 1, unitsExpired: 0, declineReasons: { no_stock: 1 } },
-          rows: [{ id: "o1", name: "City Blood Bank", province: "Punjab", status: "verified", branches: 2, reservations: 5, answered: 4, fulfilled: 3, declined: 1, unanswered: 1, cancelled: 0, medianAnswerMinutes: 35, unitsReceived: 10, unitsIssued: 6, unitsDiscarded: 1, unitsExpired: 0 }],
+          totals: { organizations: 1, suspended: 0, newlyVerified: 1, requests: 5, collected: 3, collectedRate: 60, notProvided: 1, notAnswered: 1, notCollected: 0, medianAnswerMinutes: 35, unitsIssued: 6, unitsDiscarded: 1, unitsExpired: 0, notProvidedReasons: { no_stock: 1 } },
+          rows: [{ id: "o1", name: "City Blood Bank", province: "Punjab", status: "verified", branches: 2, requests: 5, answered: 4, collected: 3, notProvided: 1, notAnswered: 1, notCollected: 0, cancelled: 0, medianAnswerMinutes: 35, unitsReceived: 10, unitsIssued: 6, unitsDiscarded: 1, unitsExpired: 0 }],
         },
       }),
       "GET /admin/organization-oversight/o1": () => ({
         success: true,
         organization: { id: "o1", applicationId: "a1", name: "City Blood Bank", legalName: "City Blood Bank Trust", legalForm: "trust", registrationNumber: "TR-555", province: "Punjab", status: "verified", verifiedAt: "2026-12-01T00:00:00Z", suspension: null },
-        branches: [{ id: "b1", name: "Main", isMain: true, status: "active", city: "Lahore", fullAddress: "12 Mall Road", phone: "042", location: { latitude: 31.5, longitude: 74.3 }, licence: { number: "PBTA/1", expiryDate: "2027-01-03", daysLeft: 12 }, listed: true, hiddenReason: "", listingId: "l1", stock: [{ bloodGroup: "O+", level: "medium" }], stockUpdatedAt: "2026-12-22T08:00:00Z", hasUnits: true, unitsByGroup: { "O+": 6 }, closedReason: "" }],
+        branches: [{ id: "b1", name: "Main", isMain: true, status: "active", city: "Lahore", fullAddress: "12 Mall Road", phone: "042", location: { latitude: 31.5, longitude: 74.3 }, licence: { number: "PBTA/1", expiryDate: "2027-01-03", daysLeft: 12 }, listed: true, hiddenReason: "", listingId: "l1", stock: [{ bloodGroup: "O+", level: "medium" }], stockUpdatedAt: "2026-12-22T08:00:00Z", unitsByGroup: { "O+": 6 }, closedReason: "" }],
         team: [{ id: "m1", name: "Ayesha Khan", email: "a@x.pk", phone: "0300", role: "owner", branchIds: [], since: "2026-12-01T00:00:00Z" }],
-        requests: [], reservations30d: { byStatus: { fulfilled: 3, declined: 1 }, medianAnswerMinutes: 35 }, stock30d: [{ type: "issued", reason: "", units: 6 }],
-        activity: [{ id: "x1", type: "reservation_confirmed", actorName: "Ali", actorType: "user", at: "2026-12-22T09:00:00Z", data: { bloodGroup: "O+", units: 2 } }],
+        requests: [], bloodRequests30d: { byStatus: { collected: 3, not_provided: 1 }, medianAnswerMinutes: 35 }, stock30d: [{ type: "issued", reason: "", units: 6 }],
+        activity: [{ id: "x1", type: "blood_request_held", actorName: "Ali", actorType: "user", at: "2026-12-22T09:00:00Z", data: { bloodGroup: "O+", units: 2 } }],
       }),
-      "GET /admin/organization-oversight": () => ({ success: true, items: [OVERSIGHT_ROW], total: 1, page: 1, limit: 50, totals: { organizations: 1, suspended: 0, needsAttention: 1, pendingReservations: 2, slowReservations: 1 } }),
+      "GET /admin/organization-oversight": () => ({ success: true, items: [OVERSIGHT_ROW], total: 1, page: 1, limit: 50, totals: { organizations: 1, suspended: 0, needsAttention: 1, waitingRequests: 2, slowRequests: 1 } }),
     },
   });
-  await page.getByText("1 reservation unanswered for 2+ hours").waitFor();
+  await page.getByText("1 request unanswered for 2+ hours").waitFor();
   await page.getByText("Licence expires in 12 days").waitFor();
   await page.getByText("City Blood Bank").first().click();
-  await page.getByText("Levels follow the units recorded in the branch inventory.").waitFor();
+  await page.getByText(/Bags free to give/).waitFor();
   await page.getByText("O+ Some · 6").waitFor();
   assert.ok(await page.getByRole("link", { name: "Open application" }).isVisible());
-  assert.equal(await page.getByRole("button", { name: "Pause branch" }).count(), 0, "not while the new Blood Bank is off");
+  await page.getByText("3 collected").waitFor();
+  await page.getByRole("link", { name: "See requests" }).click();
+  await page.getByText("BB-7KQ2MX", { exact: false }).waitFor();
+  await page.getByText("Needs a doctor's request form").waitFor();
+  await page.getByText("Platelets · Urgent").waitFor();
   await page.goto(`${base}/blood-banks?tab=report`);
   await page.getByText("60%").waitFor();
   await page.getByText("Not in stock: 1").waitFor();
@@ -346,7 +354,7 @@ test("hospitals: flags, patient requests without patient details, detail shows d
 });
 
 test("provider chat reports: list, drawer hides photos, dismiss posts the action", async () => {
-  const row = { id: "r1", conversationId: "c1", organization: { id: "o1", name: "City Blood Bank", type: "bloodbank", verified: true }, branchName: "Main", kind: "bloodbank_reservation", reporterSide: "user", reason: "scam", note: "asked for money", snapshot: "Send Rs 5000 first", status: "open", resolution: "", createdAt: "2026-12-22T10:00:00Z" };
+  const row = { id: "r1", conversationId: "c1", organization: { id: "o1", name: "City Blood Bank", type: "bloodbank", verified: true }, branchName: "Main", kind: "bloodbank_request", reporterSide: "user", reason: "scam", note: "asked for money", snapshot: "Send Rs 5000 first", status: "open", resolution: "", createdAt: "2026-12-22T10:00:00Z" };
   const { page, errors, posts } = await open("/chat-monitor?tab=services", {
     admin: { id: "me1", name: "Sara", role: "platform_admin" },
     routes: {
@@ -355,7 +363,7 @@ test("provider chat reports: list, drawer hides photos, dismiss posts the action
       "GET /admin/service-chat-reports/r1": {
         success: true,
         report: { id: "r1", reason: "scam", note: "asked for money", reporterSide: "user", reportedSide: "org", snapshot: "Send Rs 5000 first", status: "open", createdAt: "2026-12-22T10:00:00Z", messageId: "m2" },
-        conversation: { id: "c1", kind: "bloodbank_reservation", organization: { name: "City Blood Bank" }, closedByPlatform: false },
+        conversation: { id: "c1", kind: "bloodbank_request", organization: { name: "City Blood Bank" }, closedByPlatform: false },
         reportedUser: { id: "s1", name: "Bilal", mutedUntil: null, banned: false },
         messages: [
           { id: "m1", side: "org", senderName: "Bilal", branchName: "Main", type: "image", text: "", image: { hidden: true }, createdAt: "2026-12-22T09:59:00Z", withdrawn: false, reported: false },
@@ -387,7 +395,7 @@ const SECOND = [{ key: "licence", label: "The licence matches the form" }, { key
 const fullConfig = { ...config, secondChecks: SECOND, correctable: { licence: ["number", "kind"], services: ["components"], doctor: ["pmdcNumber"] } };
 const OMAR = { requestedBy: "other", requestedByName: "Omar", requestedAt: "2026-12-22T10:00:00Z" };
 const newForm = (over = {}, review = {}) => application({
-  form: 2, newBloodBank: true, type: "bloodbank", secondChecks: SECOND.map((c) => c.key), doctor: { fullName: "Dr Sana Malik", pmdcNumber: "12345-P" },
+  form: 2, type: "bloodbank", secondChecks: SECOND.map((c) => c.key), doctor: { fullName: "Dr Sana Malik", pmdcNumber: "12345-P" },
   services: { components: ["whole_blood", "platelets"], facilities: ["parking"], hospitalBased: true, parentHospital: "Jinnah Hospital", email: "info@bank.pk", website: "", secondPhone: "" },
   ...over, review: { ...application().review, ...review },
 });
@@ -528,8 +536,8 @@ test("a new blood bank branch also needs the video call", async () => {
   await page.close();
 });
 
-const branch = (over) => ({ id: "b1", name: "Main", isMain: true, status: "active", city: "Lahore", fullAddress: "12 Mall Road", phone: "042", location: null, licence: { number: "P/1", expiryDate: "2027-01-03", daysLeft: 12 }, listed: true, hiddenReason: "", listingId: "l1", stock: [], stockUpdatedAt: null, hasUnits: false, unitsByGroup: {}, closedReason: "", paused: false, pausedByOwner: null, pausedByPlatform: null, ...over });
-const oversight = (branches) => ({ success: true, newBloodBank: true, organization: { id: "o1", applicationId: "a1", name: "City Blood Bank", legalName: "City", legalForm: "trust", registrationNumber: "", province: "Punjab", status: "verified", standing: "active", verifiedAt: null, suspension: null }, branches, team: [{ id: "m1", name: "Ayesha Khan", email: "", phone: "", role: "owner", branchIds: [], since: "2026-12-01" }], requests: [{ id: "r1", type: "new_branch", status: "submitted", open: true, createdAt: "2026-12-20" }], reservations30d: { byStatus: {}, medianAnswerMinutes: null }, stock30d: [], activity: [] });
+const branch = (over) => ({ id: "b1", name: "Main", isMain: true, status: "active", city: "Lahore", fullAddress: "12 Mall Road", phone: "042", location: null, licence: { number: "P/1", expiryDate: "2027-01-03", daysLeft: 12 }, listed: true, hiddenReason: "", listingId: "l1", stock: [], stockUpdatedAt: null, unitsByGroup: {}, closedReason: "", paused: false, pausedByOwner: null, pausedByPlatform: null, ...over });
+const oversight = (branches) => ({ success: true, organization: { id: "o1", applicationId: "a1", name: "City Blood Bank", legalName: "City", legalForm: "trust", registrationNumber: "", province: "Punjab", status: "verified", standing: "active", verifiedAt: null, suspension: null }, branches, team: [{ id: "m1", name: "Ayesha Khan", email: "", phone: "", role: "owner", branchIds: [], since: "2026-12-01" }], requests: [{ id: "r1", type: "new_branch", status: "submitted", open: true, createdAt: "2026-12-20" }], bloodRequests30d: { byStatus: {}, medianAnswerMinutes: null }, stock30d: [], activity: [] });
 
 test("one branch: paused with a reason, resumed by somebody else", async () => {
   const by = (who) => ({ at: "2026-12-22T10:00:00Z", reason: "Complaint about storage", by: who, stopCollections: false });
