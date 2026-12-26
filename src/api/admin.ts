@@ -184,7 +184,7 @@ export const adminApi = {
 
   // ---- Chat monitoring ----
   listChats: (params: { q?: string; flagged?: boolean; user?: string; page?: number; limit?: number }) => apiClient.get("/admin/chats", { params }),
-  getChat: (requestId: string) => apiClient.get(`/admin/chats/${requestId}`),
+  getChat: (requestId: string, reason?: string) => apiClient.get(`/admin/chats/${requestId}`, { params: { reason: reason || undefined } }),
   deleteChatMessage: (id: string, reason?: string) => apiClient.delete(`/admin/chat-messages/${id}`, { data: { reason } }),
   flagChatMessage: (messageId: string, note?: string) => apiClient.post("/admin/chat-messages/flag", { messageId, note }),
   listChatFlags: (params: { status?: string; severity?: string; reason?: string; page?: number; limit?: number }) => apiClient.get("/admin/chat-flags", { params }),

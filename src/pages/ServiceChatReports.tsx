@@ -14,6 +14,17 @@ export const REPORT_REASON: Record<string, string> = {
 const KIND: Record<string, string> = { bloodbank_reservation: "Blood reservation", ambulance_trip: "Ambulance trip", hospital_request: "Hospital request" };
 const SIDE: Record<string, string> = { user: "the person", org: "organization staff" };
 
+/** What an edited message said before, oldest first. */
+export function EditHistory({ edits, editedAt }: { edits?: { text: string; at: string }[]; editedAt?: string | null }) {
+  if (!edits?.length) return null;
+  return (
+    <details style={{ fontSize: 12, marginTop: 4 }}>
+      <summary style={{ cursor: "pointer" }}>Edited{editedAt ? ` ${fmtDate(editedAt, true)}` : ""} · {edits.length === 1 ? "1 earlier version" : `${edits.length} earlier versions`}</summary>
+      {edits.map((e, i) => <div key={i} style={{ marginTop: 4, whiteSpace: "pre-wrap", wordBreak: "break-word" }}><span className="faint">Until {fmtDate(e.at, true)}: </span>{e.text}</div>)}
+    </details>
+  );
+}
+
 export default function ServiceChatReports({ onChanged }: { onChanged?: () => void }) {
   const [status, setStatus] = useState("open");
   const [page, setPage] = useState(1);
@@ -118,8 +129,10 @@ function ReportDrawer({ id, onClose, onDone }: { id: string | null; onClose: () 
                 <div key={m.id} style={{ padding: "8px 12px", borderRadius: 10, background: m.reported ? "var(--coral-soft, #fdecea)" : "var(--surface-alt)", borderLeft: m.reported ? "3px solid var(--crimson)" : "3px solid transparent" }}>
                   <div className="faint" style={{ fontSize: 12 }}>{m.senderName || (m.side === "org" ? "Staff" : "Person")}{m.side === "org" && m.branchName ? ` · ${m.branchName}` : ""} · {fmtDate(m.createdAt)}</div>
                   <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-                    {m.withdrawn ? <em className="faint">(removed by sender)</em> : m.type === "image" ? <em className="faint">Photo (not shown)</em> : m.type === "location" ? <em className="faint">Shared a location</em> : m.text}
-                    {m.type === "image" && m.text ? <div>{m.text}</div> : null}
+                    {m.deletedBySender ? <div><span className="badge badge-muted" style={{ textTransform: "none" }}>Deleted by sender</span></div> : null}
+                    {m.deletedBySender ? m.originalText || <em className="faint">No text</em> : m.type === "image" ? <em className="faint">Photo (not shown)</em> : m.type === "location" ? <em className="faint">Shared a location</em> : m.text}
+                    {m.type === "image" && m.text && !m.deletedBySender ? <div>{m.text}</div> : null}
+                    <EditHistory edits={m.edits} editedAt={m.editedAt} />
                   </div>
                 </div>
               ))}

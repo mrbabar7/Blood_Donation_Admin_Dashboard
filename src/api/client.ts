@@ -36,7 +36,7 @@ apiClient.interceptors.response.use(
   (res) => res,
   (err) => {
     // Surface failed page loads once, in plain words (older pages have no inline error state).
-    if (err?.config?.method === "get" && err?.response?.status !== 401) {
+    if (err?.config?.method === "get" && err?.response?.status !== 401 && err?.response?.data?.code !== "REASON_REQUIRED") {
       const message = err?.response?.data?.message || (err?.code === "ERR_NETWORK" || err?.message === "Network Error" ? "Can't reach the server. Is the backend running?" : err?.message) || "Request failed";
       window.dispatchEvent(new CustomEvent("admin:api-error", { detail: message }));
     }
