@@ -43,7 +43,16 @@ export const LifecycleCaseDetail = page([], () => import("./pages/LifecycleCaseD
 export const OrganizationApplications = page(["/organization-applications"], () => import("./pages/OrganizationApplications"));
 export const OrganizationRequests = page(["/organization-requests"], () => import("./pages/OrganizationRequests"));
 export const OrganizationRequest = page([], () => import("./pages/OrganizationRequest"));
-export const BloodBankOversight = page(["/blood-banks"], () => import("./pages/BloodBankOversight"));
+const oversight = () => import("./pages/BloodBankOversight");
+const monitoring = () => import("./pages/BloodBankMonitoring");
+export const BloodBanksOverview = page(["/blood-banks"], () => monitoring().then((m) => ({ default: m.BloodBanksOverview })));
+export const BloodBankLicences = page(["/blood-banks/licences"], () => monitoring().then((m) => ({ default: m.BloodBankLicences })));
+export const BloodBankStockHealth = page(["/blood-banks/stock"], () => monitoring().then((m) => ({ default: m.BloodBankStockHealth })));
+export const BloodBankActivityPage = page(["/blood-banks/activity"], () => monitoring().then((m) => ({ default: m.BloodBankActivityPage })));
+export const BloodBankOrganizations = page(["/blood-banks/organizations"], () => oversight().then((m) => ({ default: m.BloodBankOrganizations })));
+export const BloodBankRequests = page(["/blood-banks/requests"], () => oversight().then((m) => ({ default: m.BloodBankRequests })));
+export const BloodBankReports = page(["/blood-banks/reports"], () => oversight().then((m) => ({ default: m.BloodBankReports })));
+export const BloodBankReview = page([], () => import("./pages/BloodBankReview"));
 export const BloodBankOversightDetail = page([], () => import("./pages/BloodBankOversightDetail"));
 export const AmbulanceOversight = page(["/ambulance-services"], () => import("./pages/AmbulanceOversight"));
 export const AmbulanceOversightDetail = page([], () => import("./pages/AmbulanceOversightDetail"));

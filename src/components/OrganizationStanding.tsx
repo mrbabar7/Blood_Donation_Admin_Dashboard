@@ -102,7 +102,7 @@ export function OversightActions({ org, collections, onDone }: {
   const { hasPermission } = useAdminAuth();
   return (
     <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-      {hasPermission("approve_verification") && <Link className="btn btn-outline btn-sm" to={`/organization-applications/${org.applicationId}`}>Open application</Link>}
+      {hasPermission("approve_verification") && <Link className="btn btn-outline btn-sm" to={`${collections ? "/blood-banks/applications" : "/organization-applications"}/${org.applicationId}`}>Open application</Link>}
       <StandingActions applicationId={org.applicationId} status={org.status} suspension={org.suspension} name={org.name} collections={collections} onDone={onDone} />
     </div>
   );

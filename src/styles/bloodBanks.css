@@ -1,0 +1,98 @@
+/* ==========================================================================
+   The Blood Banks area: maroon, white cards on a quiet green-grey, as approved.
+   It sets the shared tokens again, so tables, fields and dialogs follow by
+   themselves. Dialogs are drawn on the body, hence the attribute on <html>.
+   ========================================================================== */
+[data-area="blood-banks"] :is(.bb, .overlay) {
+  --crimson: #8a1c3b; --crimson-dark: #5f1228; --crimson-soft: #fbedf1; --coral: #8a1c3b;
+  --brand-grad: #8a1c3b; --brand-glow: none; --ring: 0 0 0 3px rgba(138, 28, 59, .22);
+  --bg: #f6f8f7; --surface-alt: #f6f8f7; --surface-hover: #eef2f0;
+  --border: #d3deda; --border-strong: #d3deda;
+  --text-primary: #122c28; --text-secondary: #4c625e; --text-faint: #5e7571;
+  --bb-green: #0f5b3c; --bb-green-bg: #e2f4ea; --bb-amber: #8a5605; --bb-amber-bg: #fdf3dc;
+  --bb-blue: #2f3fa8; --bb-blue-bg: #eceefb; --bb-grey: #3e5450; --bb-grey-bg: #eef2f0; --bb-red: #a32020; --bb-red-bg: #fdeaea;
+  --amber: #8a5605; --success: #0f5b3c;
+  --shadow-card: none;
+  --font-display: Sora, system-ui, sans-serif; --font-body: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--text-primary); font-family: var(--font-body);
+}
+[data-theme="dark"][data-area="blood-banks"] :is(.bb, .overlay) {
+  --crimson: #e58aa4; --crimson-dark: #f0a9bc; --crimson-soft: rgba(229, 138, 164, .14); --coral: #e58aa4;
+  --bg: #0b0d11; --surface-alt: #1a1e26; --surface-hover: #212631; --border: #2b3230; --border-strong: #3a4441;
+  --text-primary: #eef4f2; --text-secondary: #a9bab6; --text-faint: #8fa19d;
+  --bb-green: #6fd3a5; --bb-green-bg: rgba(63, 200, 140, .14); --bb-amber: #f0c36b; --bb-amber-bg: rgba(240, 180, 74, .14);
+  --bb-blue: #a9b3ff; --bb-blue-bg: rgba(139, 154, 255, .16); --bb-grey: #a9bab6; --bb-grey-bg: #212631; --bb-red: #ff9c9c; --bb-red-bg: rgba(255, 120, 120, .14);
+  --amber: #f0c36b; --success: #6fd3a5;
+}
+
+/* the menu and the page, edge to edge inside the console */
+.main-scroll:has(> .bb) { padding: 0; }
+.main-scroll > .bb { animation: none; }
+.bb { display: flex; align-items: stretch; min-height: 100%; background: var(--bg); }
+.bb-nav { flex: none; width: 218px; padding: 24px 14px; background: var(--surface); border-inline-end: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+.bb-nav h2 { margin: 0 0 8px; font-size: 17px; font-weight: 700; line-height: 1.3; }
+.bb-nav a { min-height: 42px; padding: 0 12px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; font-weight: 500; color: var(--text-primary); white-space: nowrap; }
+.bb-nav a:hover { background: var(--surface-hover); }
+.bb-nav a.active { background: var(--crimson-soft); color: var(--crimson); font-weight: 700; }
+.bb-page { flex: 1; min-width: 0; padding: 28px; }
+@media (max-width: 1100px) {
+  .bb { flex-direction: column; }
+  .bb-nav { width: auto; flex-direction: row; overflow-x: auto; padding: 10px 14px; border-inline-end: none; border-bottom: 1px solid var(--border); }
+  .bb-nav h2 { display: none; }
+  .bb-page { padding: 18px 14px 36px; }
+}
+
+.bb h1, .bb h2, .bb h3 { font-family: var(--font-display); font-weight: 700; letter-spacing: 0; }
+.bb h1, .bb .page-head h1 { font-size: 25px; line-height: 1.3; background: none; -webkit-text-fill-color: currentColor; }
+.bb .page-head { animation: none; align-items: center; }
+.bb .page-head p { font-size: 15px; font-weight: 500; }
+.bb .card { border-radius: 16px; }
+.bb .card-title { font-size: 17px; font-weight: 700; line-height: 1.3; }
+.bb a:not(.btn) { color: var(--crimson); }
+.bb .bb-nav a:not(.active) { color: var(--text-primary); }
+[data-area="blood-banks"] :is(.bb, .overlay) .btn { border-radius: 12px; font-family: inherit; font-weight: 700; }
+[data-area="blood-banks"] :is(.bb, .overlay) :is(.btn-primary, .btn-danger-solid) { background: #8a1c3b; color: #fff; }
+[data-area="blood-banks"] :is(.bb, .overlay) :is(.input, .select, .textarea) { font-family: inherit; }
+.bb .bb-btn { min-height: 50px; padding: 0 16px; font-size: 15px; }
+.bb .bb-btn.btn-danger { color: var(--text-primary); border-color: var(--border); background: var(--surface); }
+.bb .bb-btn.btn-primary:disabled { background: var(--bb-grey-bg); color: var(--text-secondary); opacity: 1; }
+.bb .badge { font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 8px; gap: 5px; border: none; text-transform: none; }
+.bb :is(.badge-success, .badge-teal) { background: var(--bb-green-bg); color: var(--bb-green); }
+.bb .badge-amber { background: var(--bb-amber-bg); color: var(--bb-amber); }
+.bb .badge-indigo { background: var(--bb-blue-bg); color: var(--bb-blue); }
+.bb .badge-muted { background: var(--bb-grey-bg); color: var(--bb-grey); }
+.bb .badge-coral { background: var(--bb-red-bg); color: var(--bb-red); }
+.bb th { text-transform: none; font-size: 13px; letter-spacing: 0; }
+.bb .blood-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* the review pages */
+.bb-stack { display: flex; flex-direction: column; gap: 20px; }
+.bb-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bb-head .who { flex: 1; min-width: 260px; display: flex; flex-direction: column; gap: 4px; }
+.bb-head .name { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bb-head h1 { margin: 0; }
+.bb-head .sub { font-size: 15px; font-weight: 500; color: var(--text-secondary); line-height: 1.4; }
+.bb-note { display: flex; align-items: flex-start; gap: 10px; border-radius: 12px; padding: 12px 14px; font-size: 14px; font-weight: 500; line-height: 1.4; }
+.bb-note > svg { flex: none; }
+.bb-note.amber { background: var(--bb-amber-bg); color: var(--bb-amber); }
+.bb-note.green { background: var(--bb-green-bg); color: var(--bb-green); }
+.bb-note.red { background: var(--bb-red-bg); color: var(--bb-red); }
+.bb-note.plain { background: var(--bb-grey-bg); color: var(--bb-grey); }
+.bb-cols { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.bb-cols > .main { flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.bb-cols > .side { flex: 2 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.bb-line { border-top: 1px solid var(--border); }
+.bb-line > .top { width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px 0; background: none; border: none; color: inherit; font: inherit; text-align: start; }
+.bb-line > button.top { cursor: pointer; }
+.bb-line > button.top:hover strong { color: var(--crimson); }
+.bb-line .what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.bb-line strong { font-size: 15px; line-height: 1.4; }
+.bb-line .what span { font-size: 13px; font-weight: 500; color: var(--text-secondary); line-height: 1.4; }
+.bb-line .open { padding: 0 0 16px; display: flex; flex-direction: column; gap: 12px; }
+.bb-line input[type="checkbox"] { width: 22px; height: 22px; accent-color: #8a1c3b; flex: none; margin: 0; }
+.bb-doc { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 600; }
+.bb-doc > svg { flex: none; color: var(--crimson); }
+.bb-doc > span { flex: 1; min-width: 0; }
+.bb-open { background: none; border: none; padding: 0; color: var(--crimson); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.bb-open:hover { text-decoration: underline; }
+.bb-small { font-size: 13px; font-weight: 500; color: var(--text-faint); line-height: 1.4; }

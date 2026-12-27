@@ -1,20 +1,20 @@
 import React, { useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { adminApi } from "../api/admin";
 import { useLiveRefresh } from "../context/useLiveRefresh";
-import { Empty, PageHeader, Pager, SearchInput, SkeletonRows, Stat, Tabs, useDebounced, useLoad } from "../ui/kit";
+import { Empty, PageHeader, Pager, SearchInput, SkeletonRows, Stat, useDebounced, useLoad } from "../ui/kit";
 import { useToast } from "../ui/overlays";
 import { errMsg, fmtDate, timeAgo } from "../ui/format";
 
 // Oversight of verified blood banks (F9): what needs attention across all of them, the
 // blood requests they receive, and a report for a period with a CSV export. Read-only;
-// suspending and reinstating stay on the application page.
+// suspending, reinstating and pausing are on the page of one bank.
 export type Flag = { code: string; severity: "critical" | "warning" | "info"; data: Record<string, any> };
 type Row = {
   id: string; applicationId: string; name: string; legalName: string; province: string; status: string; standing?: string; verifiedAt: string | null; ownerName: string;
   branches: number; listed: number; team: number; licenceDaysLeft: number | null; oldestStockAt: number | null; pending: number; held: number; slow: number; unitsInStock: number; flags: Flag[];
 };
-type ListData = { items: Row[]; total: number; page: number; limit: number; totals: { organizations: number; suspended: number; needsAttention: number; waitingRequests: number; slowRequests: number } };
+export type ListData = { items: Row[]; total: number; page: number; limit: number; totals: { organizations: number; suspended: number; needsAttention: number; waitingRequests: number; slowRequests: number } };
 type RequestRow = {
   id: string; number: string; organizationId: string; bankName: string; branchName: string; bloodGroup: string; component: string; units: number; urgency: string;
   status: string; closedReason: string; createdAt: string; answerMinutes: number | null;
@@ -64,29 +64,7 @@ const FLAGS = ["SUSPENDED", "LICENCE_EXPIRED", "LICENCE_EXPIRING", "SLOW_ANSWERS
 export const minutes = (m: number | null | undefined) => (m == null ? "—" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`);
 const isoDay = (offset: number) => new Date(Date.now() + 5 * 3600e3 + offset * 86400e3).toISOString().slice(0, 10);
 
-type Tab = "attention" | "requests" | "report";
-
-export default function BloodBankOversight() {
-  const [params, setParams] = useSearchParams();
-  const tab = (params.get("tab") as Tab) || "attention";
-  return (
-    <div>
-      <PageHeader title="Verified blood banks" subtitle="How verified blood banks are doing: licences, stock, blood requests and what needs your attention." />
-      <Tabs value={tab} onChange={(t) => setParams({ tab: t })} items={[
-        { key: "attention", label: "Blood banks" },
-        { key: "requests", label: "Requests" },
-        { key: "report", label: "Report" },
-      ]} />
-      <div style={{ marginTop: 14 }}>
-        {tab === "attention" && <BanksTab />}
-        {tab === "requests" && <RequestsTab />}
-        {tab === "report" && <ReportTab />}
-      </div>
-    </div>
-  );
-}
-
-function BanksTab() {
+export function BloodBankOrganizations() {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
@@ -100,6 +78,7 @@ function BanksTab() {
   const totalPages = load.data ? Math.max(1, Math.ceil(load.data.total / load.data.limit)) : 1;
   return (
     <>
+      <PageHeader title="Organizations" subtitle="Every approved blood bank, the ones that need attention first." />
       <div className="grid grid-stack" style={{ gridTemplateColumns: "repeat(4, minmax(0,1fr))", marginBottom: 16 }}>
         <Stat label="Blood banks" value={totals ? totals.organizations : "—"} hint={totals && totals.suspended ? `${totals.suspended} suspended` : undefined} />
         <Stat label="Need attention" value={totals ? totals.needsAttention : "—"} tone={totals && totals.needsAttention ? "warn" : undefined} />
@@ -127,7 +106,7 @@ function BanksTab() {
               <thead><tr><th>Blood bank</th><th>Needs attention</th><th>Branches</th><th>Team</th><th>Requests</th><th>Units in stock</th></tr></thead>
               <tbody>
                 {items.map((r) => (
-                  <tr key={r.id} className="clickable" onClick={() => navigate(`/blood-banks/${r.id}`)}>
+                  <tr key={r.id} className="clickable" onClick={() => navigate(`/blood-banks/organizations/${r.id}`)}>
                     <td>
                       <strong>{r.name}</strong>
                       <div className="faint" style={{ fontSize: 12 }}>{r.province}{r.ownerName ? ` · Owner ${r.ownerName}` : ""}</div>
@@ -151,7 +130,7 @@ function BanksTab() {
   );
 }
 
-function RequestsTab() {
+export function BloodBankRequests() {
   const navigate = useNavigate();
   const [status, setStatus] = useState("");
   const [pages, setPages] = useState<RequestRow[][]>([]);
@@ -175,6 +154,7 @@ function RequestsTab() {
   };
   return (
     <>
+      <PageHeader title="Requests" subtitle="Blood requests sent to every bank, the newest first." />
       <div className="row" style={{ gap: 8, marginBottom: 12 }}>
         <select className="select" style={{ width: 200 }} value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">All statuses</option>
@@ -193,7 +173,7 @@ function RequestsTab() {
                 {items.map((r) => {
                   const st = REQUEST_STATUS[r.status] || { label: r.status, cls: "badge-muted" };
                   return (
-                    <tr key={r.id} className="clickable" onClick={() => navigate(`/blood-banks/${r.organizationId}`)}>
+                    <tr key={r.id} className="clickable" onClick={() => navigate(`/blood-banks/organizations/${r.organizationId}`)}>
                       <td>{r.bankName}<div className="faint" style={{ fontSize: 12 }}>{r.branchName} · {r.number}</div></td>
                       <td><strong>{r.bloodGroup}</strong> · {r.units} bag{r.units === 1 ? "" : "s"}<div className="faint" style={{ fontSize: 12 }}>{COMPONENT[r.component] || r.component}{r.urgency === "urgent" ? " · Urgent" : ""}</div></td>
                       <td>
@@ -214,7 +194,7 @@ function RequestsTab() {
   );
 }
 
-function ReportTab() {
+export function BloodBankReports() {
   const toast = useToast();
   const [from, setFrom] = useState(isoDay(-29));
   const [to, setTo] = useState(isoDay(0));
@@ -239,6 +219,7 @@ function ReportTab() {
   };
   return (
     <>
+      <PageHeader title="Reports" subtitle="How the banks answered over a period, with a file for a spreadsheet." />
       <div className="row" style={{ gap: 8, marginBottom: 14, alignItems: "flex-end", flexWrap: "wrap" }}>
         <label className="field" style={{ margin: 0 }}><span className="muted" style={{ fontSize: 12 }}>From</span><input className="input" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="field" style={{ margin: 0 }}><span className="muted" style={{ fontSize: 12 }}>To</span><input className="input" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></label>
