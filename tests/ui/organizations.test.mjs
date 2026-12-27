@@ -720,3 +720,59 @@ test("settings: the blood bank limits, their errors, and a warning before pictur
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("video outcome: a call booked for later explains itself, and once its time comes the result is saved once", async () => {
+  const videoConfirmations = ["originalCnic", "originalLicence", "identityMatched", "atBranch"].map((key) => ({ key, label: `Confirm ${key}` }));
+  const booked = (at, status = "scheduled") => application({ revision: 9, review: { ...application().review, video: { status, scheduledAt: at, method: "google_meet", link: "https://meet.example/x", instructions: "Be at the branch." } } });
+  let app = booked(new Date(Date.now() + 2 * 86400e3).toISOString());
+  let refuse = false;
+  const { page, errors, posts } = await open("/organization-applications/a1", {
+    routes: {
+      "GET /admin/organization-applications/config": { success: true, config: { ...config, videoConfirmations } },
+      "GET /admin/organization-applications/a1": () => ({ success: true, application: app }),
+      "POST /admin/organization-applications/a1/video/outcome": () => {
+        if (refuse) return { __status: 400, success: false, code: "INVALID", message: "Some details need fixing.", errors: { confirmations: "A passed call needs every confirmation ticked." } };
+        app = booked(app.review.video.scheduledAt, "passed");
+        return { success: true, application: app };
+      },
+      "POST /admin/organization-applications/a1/video": (req) => { app = booked(req.postDataJSON().scheduledAt); return { success: true, application: app }; },
+    },
+  });
+  const dialog = page.getByRole("dialog");
+  const save = dialog.getByRole("button", { name: "Save outcome" });
+  await page.getByRole("button", { name: "Record outcome" }).click();
+  for (const c of await dialog.getByRole("checkbox").all()) await c.check();
+  await dialog.getByText(/This call is booked for/).waitFor();
+  assert.ok(await save.isDisabled(), "the server would refuse it, so it isn't offered");
+  await dialog.getByRole("button", { name: "Didn't join" }).click();
+  assert.ok(await save.isEnabled());
+
+  // The call took place earlier: change its time, keeping the link, and record it.
+  await dialog.getByRole("button", { name: "Passed" }).click();
+  await dialog.getByRole("button", { name: "Change the time" }).click();
+  assert.equal(await dialog.getByPlaceholder("https://").inputValue(), "https://meet.example/x");
+  const soon = new Date(Date.now() + 5 * 60e3);
+  await dialog.locator('input[type="datetime-local"]').fill(new Date(soon - soon.getTimezoneOffset() * 60e3).toISOString().slice(0, 16));
+  await dialog.getByRole("button", { name: "Schedule and notify" }).click();
+  await dialog.waitFor({ state: "detached" });
+
+  await page.getByRole("button", { name: "Record outcome" }).click();
+  assert.equal(await dialog.getByText(/This call is booked for/).count(), 0);
+  for (const c of (await dialog.getByRole("checkbox").all()).slice(0, 3)) await c.check();
+  assert.ok(await save.isDisabled());
+  await dialog.getByRole("checkbox").last().check();
+  refuse = true;
+  await save.click();
+  await dialog.getByText("Some details need fixing. A passed call needs every confirmation ticked.").waitFor();
+  assert.equal(await dialog.getByRole("checkbox").first().isChecked(), true, "a refused result keeps what was entered");
+  refuse = false;
+  await save.dblclick();
+  await dialog.waitFor({ state: "detached" });
+  const sent = posts.filter((p) => p.path.endsWith("/video/outcome"));
+  assert.equal(sent.length, 2, "one refused, one saved, none twice");
+  assert.deepEqual(sent.at(-1).body, { revision: 9, outcome: "passed", confirmations: { originalCnic: true, originalLicence: true, identityMatched: true, atBranch: true }, notes: "" });
+  await page.reload();
+  await page.getByRole("button", { name: "Record outcome" }).waitFor({ state: "detached" });
+  assert.deepEqual(errors, []);
+  await page.close();
+});

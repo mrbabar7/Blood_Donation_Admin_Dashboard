@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { adminApi } from "../api/admin";
 import { useAdminAuth } from "../context/AdminAuthContext";
@@ -30,8 +30,9 @@ export default function OrganizationApplication() {
   const { id = "" } = useParams();
   const { admin } = useAdminAuth();
   const { confirm } = useConfirm();
-  const { load, app, setApp, config, mine, busy, run, act, openDoc } = useApplicationReview(id);
+  const { load, app, setApp, config, mine, busy, problem, clearProblem, run, act, openDoc } = useApplicationReview(id);
   const [modal, setModal] = useState<"" | "corrections" | "reject" | "schedule" | "outcome" | "transfer" | "sendBack">("");
+  useEffect(clearProblem, [modal]); // each dialog starts without the reason of the one before
 
   if (load.loading && !app) return <div className="card"><SkeletonRows rows={6} cols={2} /></div>;
   if (load.error && !app) return <div className="card"><Empty icon="alert" title="Couldn't load this application" hint={load.error} action={<button className="btn btn-outline" onClick={load.reload}>Try again</button>} /></div>;
@@ -267,14 +268,14 @@ export default function OrganizationApplication() {
         onSubmit={async (items, message) => { if (await act("corrections", { items, message }, "Sent back to the applicant")) setModal(""); }} />}
       {config && <RejectModal open={modal === "reject"} config={config} busy={busy === "reject"} onClose={() => setModal("")}
         onSubmit={async (reasons, note) => { if (await act("reject", { reasons, note }, "Application rejected")) setModal(""); }} />}
-      {config && <ScheduleModal authority={app.licence.authority?.code} open={modal === "schedule"} config={config} busy={busy === "video"} onClose={() => setModal("")}
+      {config && <ScheduleModal authority={app.licence.authority?.code} open={modal === "schedule"} config={config} video={app.review.video} problem={problem} busy={busy === "video"} onClose={() => setModal("")}
         onSubmit={async (body) => { if (await act("video", body, "Call scheduled; the applicant was notified")) setModal(""); }} />}
       {org && <TransferModal open={modal === "transfer"} busy={busy === "transfer"} onClose={() => setModal("")}
         onSubmit={async (body) => {
           const ok = await run("transfer", () => adminApi.startOwnershipTransfer(org.id, body), "Transfer started; the new owner was notified");
           if (ok) setModal("");
         }} />}
-      {config && <OutcomeModal open={modal === "outcome"} config={config} busy={busy === "video/outcome"} onClose={() => setModal("")}
+      {config && <OutcomeModal open={modal === "outcome"} config={config} video={app.review.video} problem={problem} onReschedule={() => setModal("schedule")} busy={busy === "video/outcome"} onClose={() => setModal("")}
         onSubmit={async (body) => { if (await act("video/outcome", body, "Outcome recorded")) setModal(""); }} />}
     </div>
   );
