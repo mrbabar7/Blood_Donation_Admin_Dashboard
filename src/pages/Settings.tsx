@@ -6,6 +6,7 @@ import { Field, PageHeader, Switch } from "../ui/kit";
 import { useToast } from "../ui/overlays";
 import Icon from "../ui/Icon";
 import { errMsg } from "../ui/format";
+import BloodBankLimits from "./BloodBankLimits";
 
 type SettingsData = {
   defaultLanguage: string; criticalRequestAlertMinutes: number; donorDataRetentionYears: number;
@@ -59,7 +60,7 @@ export default function Settings() {
 
   return (
     <div style={{ maxWidth: 940 }}>
-      <PageHeader title="Settings" subtitle="Platform-wide rules. Changes save automatically and take effect straight away." />
+      <PageHeader title="Settings" subtitle="Platform-wide rules. Changes save automatically and take effect straight away, except the blood bank limits, which you save together." />
 
       <div className="grid" style={{ gap: 18 }}>
         <Section icon="globe" title="General" desc="Language and defaults for new users.">
@@ -70,6 +71,10 @@ export default function Settings() {
         <Section icon="bell" title="Alerts & data" desc="When staff are warned, and how long records are kept.">
           <div className="opt"><div className="t"><b>Critical request alert</b><span>Raise a staff alert when a critical blood request is still unmatched after this long.</span></div>{numField("criticalRequestAlertMinutes", 1, 1440, "minutes")}</div>
           <div className="opt"><div className="t"><b>Donor data retention</b><span>Donor records are kept for this many years after the donor's last activity.</span></div>{numField("donorDataRetentionYears", 1, 50, "years")}</div>
+        </Section>
+
+        <Section icon="drop" title="Blood banks" desc="How long requests wait and blood is held. A bank chooses its own times between the shortest and the longest.">
+          <BloodBankLimits />
         </Section>
 
         <Section icon="lock" title="Security" desc="Protect the admin console.">

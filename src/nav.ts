@@ -56,6 +56,6 @@ export const NAV: NavGroup[] = [
   { title: "Admin", items: [
     { label: "Team & roles", to: "/team", icon: "key", perm: "manage_team" },
     { label: "Audit log", to: "/audit-log", icon: "history", perm: "view_donors_requests" },
-    { label: "Settings", to: "/settings", icon: "settings", perm: "edit_settings" },
+    { label: "Settings", to: "/settings", icon: "settings", perm: "edit_settings", keywords: "blood bank time limits hold requests retention language security" },
   ]},
 ];

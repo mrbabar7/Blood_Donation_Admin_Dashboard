@@ -571,3 +571,50 @@ test("someone who only monitors sees the pages but no action, link or menu entry
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("settings: the blood bank limits, their errors, and a warning before pictures are erased sooner", async () => {
+  const limit = (key, label, value, min, max, platformOnly = false) => ({ key, label, value, min, max, platformOnly });
+  let settings = [limit("holdMinutes", "Usual hold", 360, 30, 1440), limit("maxHoldMinutes", "Longest hold", 1440, 60, 4320), limit("identityDays", "Days pictures of identity cards are kept after a decision", 30, 1, 365, true)];
+  const puts = [];
+  const { page, errors } = await open("/settings", {
+    permissions: ["edit_settings"],
+    routes: {
+      "GET /admin/blood-bank/settings": () => ({ success: true, settings }),
+      "PUT /admin/blood-bank/settings": (req) => {
+        const given = req.postDataJSON().settings;
+        puts.push(given);
+        if (given.holdMinutes?.value > 1440) return { __status: 400, success: false, message: "Some details need fixing.", errors: { holdMinutes: "The default must be inside the range." } };
+        settings = settings.map((l) => ({ ...l, ...given[l.key] }));
+        return { success: true, settings };
+      },
+      "GET /admin/settings": () => ({ success: true, settings: { defaultLanguage: "en", criticalRequestAlertMinutes: 30, donorDataRetentionYears: 5, require2FAForAdmins: false, restrictAdminIpAllowlist: false, autoLockAdminSessionMinutes: 0 } }),
+    },
+  });
+  const save = page.getByRole("button", { name: "Save limits" });
+  const hold = page.getByLabel("Usual hold: Default");
+  await hold.waitFor();
+  await shot(page, "limits");
+  assert.equal(await save.isDisabled(), true);
+  await hold.fill("two hours");
+  await save.click();
+  await page.getByText("Enter whole numbers.").waitFor();
+  assert.equal(puts.length, 0);
+  await hold.fill("2000");
+  await save.click();
+  await page.getByText("The default must be inside the range.").waitFor();
+  await hold.fill("120");
+  await save.click();
+  await page.getByText("Saved", { exact: true }).waitFor();
+  assert.deepEqual(puts.at(-1), { holdMinutes: { value: 120 } });
+  await page.getByLabel("Days pictures of identity cards are kept after a decision: Default").fill("7");
+  await save.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText(/can't be brought back/).waitFor();
+  assert.equal(puts.length, 2);
+  await dialog.getByRole("button", { name: "Save and erase sooner" }).click();
+  await page.waitForFunction(() => document.querySelector('[aria-label^="Days pictures"]').value === "7");
+  await page.waitForTimeout(300);
+  assert.deepEqual(puts.at(-1), { identityDays: { value: 7 } });
+  assert.deepEqual(errors, []);
+  await page.close();
+});
