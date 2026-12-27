@@ -78,6 +78,8 @@ export const adminApi = {
   orgOversight: (params: { status?: string; q?: string; flag?: string; page?: number }) => apiClient.get("/admin/organization-oversight", { params }),
   orgOversightDetail: (orgId: string) => apiClient.get(`/admin/organization-oversight/${orgId}`),
   orgOversightBloodRequests: (params: { status?: string; orgId?: string; before?: string; limit?: number }) => apiClient.get("/admin/organization-oversight/blood-requests", { params }),
+  bloodBankLimits: () => apiClient.get("/admin/blood-bank/settings"),
+  updateBloodBankLimits: (settings: Record<string, { value?: number; min?: number; max?: number }>) => apiClient.put("/admin/blood-bank/settings", { settings }),
   orgOversightReport: (params: { from?: string; to?: string }) => apiClient.get("/admin/organization-oversight/report", { params }),
   orgOversightReportCsv: (params: { from?: string; to?: string }) => apiClient.get("/admin/organization-oversight/report.csv", { params, responseType: "blob" }),
   // Oversight of verified ambulance services, and the Rescue 1122 check of each vehicle.
