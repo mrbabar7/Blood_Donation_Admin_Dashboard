@@ -1,11 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { adminApi } from "../api/admin";
 import { useAdminAuth } from "../context/AdminAuthContext";
 import { useLiveRefresh } from "../context/useLiveRefresh";
 import Icon from "../ui/Icon";
 import { Field, useLoad } from "../ui/kit";
 import { Modal, useToast } from "../ui/overlays";
-import { errMsg, fmtDate } from "../ui/format";
+import { dayTime, errMsg, fmtDate } from "../ui/format";
 import { Doctor, Services } from "../pages/bloodBankForm";
 import { Suspension } from "./OrganizationStanding";
 
@@ -94,10 +94,16 @@ export function useApplicationReview(id: string) {
   useLiveRefresh("verification", load.reload);
   const [app, setApp] = useState<Application | null>(null);
   const [busy, setBusy] = useState("");
+  /** Why the last action was refused, so a dialog that stays open can say it too. */
+  const [problem, setProblem] = useState("");
+  const running = useRef(false);
   useEffect(() => { if (load.data) setApp(load.data); }, [load.data]);
 
   const run = async (label: string, fn: () => Promise<any>, done?: string) => {
+    if (running.current) return false; // a second click before the first one is answered
+    running.current = true;
     setBusy(label);
+    setProblem("");
     try {
       const r = await fn();
       if (r?.data?.application) setApp(r.data.application);
@@ -105,10 +111,12 @@ export function useApplicationReview(id: string) {
       return true;
     } catch (e: any) {
       const blockers = e?.response?.data?.errors?.blockers;
-      toast.error(blockers ? blockers.map((b: any) => b.message).join(" · ") : errMsg(e));
+      const why = blockers ? blockers.map((b: any) => b.message).join(" · ") : errMsg(e);
+      toast.error(why);
+      setProblem(why);
       if (e?.response?.data?.code === "STALE") load.reload();
       return false;
-    } finally { setBusy(""); }
+    } finally { running.current = false; setBusy(""); }
   };
   const act = (action: Parameters<typeof adminApi.orgAppAction>[1], body: Record<string, unknown> = {}, done?: string) =>
     run(action, () => adminApi.orgAppAction(id, action, { revision: app?.revision, ...body }), done);
@@ -121,7 +129,7 @@ export function useApplicationReview(id: string) {
     } catch (e) { w?.close(); toast.error(errMsg(e)); }
   };
   const mine = app?.status === "in_review" && !!admin && String(app.review.assignedTo) === String(admin.id);
-  return { load, app, setApp, config: cfg.data, mine, busy, run, act, openDoc };
+  return { load, app, setApp, config: cfg.data, mine, busy, problem, clearProblem: () => setProblem(""), run, act, openDoc };
 }
 
 export function KV({ rows }: { rows: [string, React.ReactNode][] }) {
@@ -244,20 +252,38 @@ export function RejectModal({ open, config, busy, onClose, onSubmit }: {
   );
 }
 
-export function ScheduleModal({ open, config, busy, onClose, onSubmit, authority }: {
-  authority?: string; open: boolean; config: ReviewConfig; busy: boolean; onClose: () => void; onSubmit: (body: Record<string, unknown>) => void;
+/** A line inside a dialog: why it can't be saved, or what to know first. */
+function DialogNote({ tone, children }: { tone: "amber" | "coral"; children: React.ReactNode }) {
+  return <div role="alert" className={`badge-${tone}`} style={{ borderRadius: 10, padding: "10px 12px", fontSize: 13.5, lineHeight: 1.45 }}>{children}</div>;
+}
+
+/** What a date and time input takes: this computer's own time, to the minute. */
+const localInput = (iso?: string | null) => { if (!iso) return ""; const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+
+export function ScheduleModal({ open, config, video, busy, problem, onClose, onSubmit, authority }: {
+  authority?: string; open: boolean; config: ReviewConfig; video?: Video; busy: boolean; problem?: string; onClose: () => void; onSubmit: (body: Record<string, unknown>) => void;
 }) {
+  const again = !!video && video.status !== "not_scheduled";
+  const usual = `Please join from the ${authority === "PES" ? "station" : authority === "PHC" ? "hospital" : "branch"} with your original CNIC and ${authority === "PES" ? "Rescue 1122 registration" : authority === "PHC" ? "PHC licence" : "PBTA licence"}.`;
   const [when, setWhen] = useState("");
   const [method, setMethod] = useState("google_meet");
   const [link, setLink] = useState("");
-  const [instructions, setInstructions] = useState(`Please join from the ${authority === "PES" ? "station" : authority === "PHC" ? "hospital" : "branch"} with your original CNIC and ${authority === "PES" ? "Rescue 1122 registration" : authority === "PHC" ? "PHC licence" : "PBTA licence"}.`);
-  useEffect(() => { if (open) { setWhen(""); setLink(""); } }, [open]);
+  const [instructions, setInstructions] = useState(usual);
+  // Another time keeps how the call is held; only the time is asked for again.
+  useEffect(() => {
+    if (!open) return;
+    setWhen("");
+    setMethod((again && video?.method) || "google_meet");
+    setLink((again && video?.link) || "");
+    setInstructions((again && video?.instructions) || usual);
+  }, [open]);
   const ready = !!when && (method === "whatsapp_video" || /^https:\/\//.test(link));
   return (
-    <Modal open={open} title="Schedule the video verification call" onClose={onClose}
+    <Modal open={open} title={again ? "Change the time of the call" : "Schedule the video verification call"} onClose={onClose}
       footer={<><button className="btn btn-outline" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!ready || busy} onClick={() => onSubmit({ scheduledAt: new Date(when).toISOString(), method, link: link.trim(), instructions: instructions.trim() })}>{busy ? "Scheduling…" : "Schedule and notify"}</button></>}>
       <div style={{ display: "grid", gap: 12 }}>
-        <Field label="Date and time" hint="Your local time. Agree it with the applicant first."><input className="input" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
+        {problem && <DialogNote tone="coral">{problem}</DialogNote>}
+        <Field label="Date and time" hint="Your local time, at least a minute from now. Agree it with the applicant first."><input className="input" type="datetime-local" min={localInput(new Date(Date.now() + 60000).toISOString())} value={when} onChange={(e) => setWhen(e.target.value)} /></Field>
         <Field label="How"><select className="select" value={method} onChange={(e) => setMethod(e.target.value)}>{config.videoMethods.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</select></Field>
         <Field label={method === "whatsapp_video" ? "Link (optional for WhatsApp)" : "Meeting link"}><input className="input" placeholder="https://" value={link} onChange={(e) => setLink(e.target.value)} /></Field>
         <Field label="Instructions for the applicant"><textarea className="textarea" rows={2} maxLength={500} value={instructions} onChange={(e) => setInstructions(e.target.value)} /></Field>
@@ -267,19 +293,34 @@ export function ScheduleModal({ open, config, busy, onClose, onSubmit, authority
   );
 }
 
-export function OutcomeModal({ open, config, busy, onClose, onSubmit }: {
-  open: boolean; config: ReviewConfig; busy: boolean; onClose: () => void; onSubmit: (body: Record<string, unknown>) => void;
+// The server takes a result from this long before the booked time.
+const EARLY_MS = 15 * 60 * 1000;
+
+export function OutcomeModal({ open, config, video, busy, problem, onClose, onSubmit, onReschedule }: {
+  open: boolean; config: ReviewConfig; video?: Video; busy: boolean; problem?: string; onClose: () => void; onSubmit: (body: Record<string, unknown>) => void; onReschedule: () => void;
 }) {
   const [outcome, setOutcome] = useState<"passed" | "failed" | "no_show">("passed");
   const [conf, setConf] = useState<Record<string, boolean>>({});
   const [notes, setNotes] = useState("");
+  const [, tick] = useState(0);
   useEffect(() => { if (open) { setOutcome("passed"); setConf({}); setNotes(""); } }, [open]);
-  const allTicked = config.videoConfirmations.every((c) => conf[c.key]);
-  const ready = outcome === "passed" ? allTicked : outcome === "failed" ? notes.trim().length >= 5 : true;
+  // An open dialog notices by itself when the time has come.
+  useEffect(() => { if (!open) return; const id = setInterval(() => tick((n) => n + 1), 15000); return () => clearInterval(id); }, [open]);
+  const from = video?.scheduledAt ? new Date(video.scheduledAt).getTime() - EARLY_MS : 0;
+  const early = outcome !== "no_show" && Date.now() < from;
+  const unticked = config.videoConfirmations.filter((c) => !conf[c.key]).length;
+  const ready = !early && (outcome === "passed" ? unticked === 0 : outcome === "failed" ? notes.trim().length >= 5 : true);
   return (
     <Modal open={open} title="Record the call outcome" onClose={onClose}
       footer={<><button className="btn btn-outline" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={!ready || busy} onClick={() => onSubmit({ outcome, confirmations: conf, notes: notes.trim() })}>{busy ? "Saving…" : "Save outcome"}</button></>}>
       <div style={{ display: "grid", gap: 12 }}>
+        {early && (
+          <DialogNote tone="amber">
+            This call is booked for {dayTime(video!.scheduledAt)}. Its result can be saved from {dayTime(new Date(from))}. If the call already took place, change the booked time first.
+            <div style={{ marginTop: 8 }}><button className="btn btn-outline btn-sm" onClick={onReschedule}>Change the time</button></div>
+          </DialogNote>
+        )}
+        {problem && <DialogNote tone="coral">{problem}</DialogNote>}
         <div className="seg">{(["passed", "failed", "no_show"] as const).map((o) => <button key={o} className={outcome === o ? "on" : ""} onClick={() => setOutcome(o)}>{{ passed: "Passed", failed: "Failed", no_show: "Didn't join" }[o]}</button>)}</div>
         {outcome !== "no_show" && (
           <div style={{ display: "grid", gap: 6 }}>
@@ -288,9 +329,10 @@ export function OutcomeModal({ open, config, busy, onClose, onSubmit }: {
                 <input type="checkbox" checked={!!conf[c.key]} onChange={(e) => setConf((x) => ({ ...x, [c.key]: e.target.checked }))} />{c.label}
               </label>
             ))}
+            {outcome === "passed" && unticked > 0 && <div className="faint" style={{ fontSize: 12 }}>A passed call needs all {config.videoConfirmations.length}.</div>}
           </div>
         )}
-        <Field label={outcome === "failed" ? "What went wrong" : "Notes (optional)"}><textarea className="textarea" rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+        <Field label={outcome === "failed" ? "What went wrong" : "Notes (optional)"} hint={outcome === "failed" ? "At least 5 characters." : undefined}><textarea className="textarea" rows={3} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
     </Modal>
   );

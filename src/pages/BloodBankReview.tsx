@@ -183,8 +183,9 @@ export default function BloodBankReview() {
   const { id = "" } = useParams();
   const { admin } = useAdminAuth();
   const { confirm } = useConfirm();
-  const { load, app, setApp, config, mine, busy, run, act, openDoc } = useApplicationReview(id);
+  const { load, app, setApp, config, mine, busy, problem, clearProblem, run, act, openDoc } = useApplicationReview(id);
   const [modal, setModal] = useState<"" | "corrections" | "reject" | "schedule" | "outcome" | "transfer" | "sendBack">("");
+  useEffect(clearProblem, [modal]); // each dialog starts without the reason of the one before
   const [shown, setShown] = useState("");
   const [seen, setSeen] = useState<Record<string, boolean>>({});
   // What was ticked belongs to the version that was on the screen.
@@ -381,9 +382,9 @@ export default function BloodBankReview() {
         onSubmit={async (items, message) => { if (await act("corrections", { items, message }, "Sent to the bank")) setModal(""); }} />
       <RejectModal open={modal === "reject"} config={config} busy={busy === "reject"} onClose={() => setModal("")}
         onSubmit={async (reasons, note) => { if (await act("reject", { reasons, note }, "Application rejected")) setModal(""); }} />
-      <ScheduleModal authority={app.licence.authority?.code} open={modal === "schedule"} config={config} busy={busy === "video"} onClose={() => setModal("")}
+      <ScheduleModal authority={app.licence.authority?.code} open={modal === "schedule"} config={config} video={app.review.video} problem={problem} busy={busy === "video"} onClose={() => setModal("")}
         onSubmit={async (body) => { if (await act("video", body, "Call booked. The bank was told")) setModal(""); }} />
-      <OutcomeModal open={modal === "outcome"} config={config} busy={busy === "video/outcome"} onClose={() => setModal("")}
+      <OutcomeModal open={modal === "outcome"} config={config} video={app.review.video} problem={problem} onReschedule={() => setModal("schedule")} busy={busy === "video/outcome"} onClose={() => setModal("")}
         onSubmit={async (body) => { if (await act("video/outcome", body, "Result recorded")) setModal(""); }} />
       {org && <TransferModal open={modal === "transfer"} busy={busy === "transfer"} onClose={() => setModal("")}
         onSubmit={async (body) => { if (await run("transfer", () => adminApi.startOwnershipTransfer(org.id, body), "Transfer started. The new owner was told")) setModal(""); }} />}

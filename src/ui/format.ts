@@ -60,7 +60,10 @@ export function roleLabel(role?: string): string {
 }
 
 export function errMsg(err: any, fallback = "Something went wrong."): string {
-  return err?.response?.data?.message || err?.message || fallback;
+  const data = err?.response?.data;
+  // "Some details need fixing." says nothing without the details.
+  const details = data?.code === "INVALID" && data.errors && typeof data.errors === "object" ? Object.values(data.errors).filter((x) => typeof x === "string") : [];
+  return [data?.message || err?.message || fallback, ...details].join(" ");
 }
 
 /** "27 Dec", with the year only when it isn't this one. */
