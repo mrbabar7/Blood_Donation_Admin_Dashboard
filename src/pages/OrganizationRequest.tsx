@@ -7,7 +7,7 @@ import { Field, PageHeader, SkeletonRows, useLoad } from "../ui/kit";
 import { Modal, useConfirm, useToast } from "../ui/overlays";
 import { errMsg, fmtDate, timeAgo } from "../ui/format";
 import { LICENCE_KIND_LABEL, doctorText, serviceRows } from "./bloodBankForm";
-import { SendBackModal } from "./OrganizationApplication";
+import { SendBackModal } from "../components/applicationReview";
 import { REQUEST_STATUS, REQUEST_TYPE_LABEL } from "./OrganizationRequests";
 
 type FileRow = { id: string; kind: string; status: string; mimeType: string; bytes: number; originalName: string; uploadedAt: string };

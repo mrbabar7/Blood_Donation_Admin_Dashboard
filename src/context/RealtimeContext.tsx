@@ -7,7 +7,7 @@ import { useAdminAuth } from "./AdminAuthContext";
 
 export type LiveCounts = {
   onlineUsers: number; onlineDonors: number; openChats: number; unreadChats: number;
-  pendingVerification: number; openFlags: number; missedCalls: number; liveCalls: number; waitingRequests: number; staleRequests: number; newUsersToday: number;
+  pendingVerification: number; pendingBloodBanks: number; pendingOthers: number; openFlags: number; missedCalls: number; liveCalls: number; waitingRequests: number; staleRequests: number; newUsersToday: number;
   maintenanceMode: boolean; at: string;
 };
 

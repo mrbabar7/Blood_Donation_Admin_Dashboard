@@ -64,7 +64,8 @@ export default function Layout() {
   if (live) {
     if (live.staleRequests > 0) alerts.push({ icon: "alert", text: `${live.staleRequests} blood request${live.staleRequests > 1 ? "s" : ""} unanswered past the alert window`, to: "/requests", hot: true });
     if (live.unreadChats > 0) alerts.push({ icon: "chat", text: `${live.unreadChats} support chat${live.unreadChats > 1 ? "s" : ""} waiting for a reply`, to: "/support", hot: true });
-    if (live.pendingVerification > 0) alerts.push({ icon: "shieldcheck", text: `${live.pendingVerification} organisation${live.pendingVerification > 1 ? "s" : ""} awaiting verification`, to: "/organization-applications" });
+    if (live.pendingBloodBanks > 0) alerts.push({ icon: "drop", text: `${live.pendingBloodBanks} blood bank application${live.pendingBloodBanks > 1 ? "s" : ""} to review`, to: "/blood-banks/applications" });
+    if (live.pendingOthers > 0) alerts.push({ icon: "shieldcheck", text: `${live.pendingOthers} ambulance or hospital application${live.pendingOthers > 1 ? "s" : ""} to review`, to: "/organization-applications" });
     if (live.maintenanceMode) alerts.push({ icon: "wrench", text: "Maintenance mode is ON — the app is paused for users", to: "/app-control", hot: true });
   }
 

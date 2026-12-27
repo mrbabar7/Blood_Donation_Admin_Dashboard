@@ -7,7 +7,8 @@ import { useAdminAuth } from "../context/AdminAuthContext";
 import { useConfirm, useToast } from "../ui/overlays";
 import { errMsg } from "../ui/format";
 import { OversightActions, RequestLink, StandingBadge, StopModal, Suspension } from "../components/OrganizationStanding";
-import { REASON_LABEL, REQUEST_STATUS, minutes } from "./BloodBankOversight";
+import { activityWhat, activityWho } from "./BloodBankMonitoring";
+import { REQUEST_STATUS, minutes } from "./BloodBankOversight";
 
 // One verified blood bank for the admin team (F9): standing, branches and licences, what
 // the public sees, stock, team, requests, the last 30 days and the activity feed.
@@ -29,18 +30,10 @@ type Detail = {
   activity: { id: string; type: string; actorName: string; actorType: string; at: string; data: Record<string, any> }[];
 };
 
-const ROLE: Record<string, string> = { owner: "Owner", manager: "Manager", inventory_officer: "Inventory officer", front_desk: "Front desk" };
+const ROLE: Record<string, string> = { owner: "Owner", manager: "Manager", inventory_officer: "Stock officer", front_desk: "Front desk" };
 const LEVEL: Record<string, { label: string; cls: string }> = { high: { label: "Good", cls: "badge-success" }, medium: { label: "Some", cls: "badge-teal" }, low: { label: "Low", cls: "badge-amber" }, none: { label: "Out", cls: "badge-coral" } };
 const GROUPS = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 const REQ: Record<string, string> = { licence_renewal: "Licence renewal", ownership_transfer: "Ownership transfer", new_branch: "New branch" };
-const activityText = (a: Detail["activity"][number]) => {
-  const d = a.data || {};
-  const who = a.actorName || (a.actorType === "admin" ? "Our team" : "");
-  const t = a.type.replace(/_/g, " ");
-  const what = d.bloodGroup ? ` · ${d.units ?? ""} ${d.bloodGroup}` : d.name ? ` · ${d.name}` : "";
-  return `${who ? `${who}: ` : ""}${t}${what}`;
-};
-
 export default function BloodBankOversightDetail() {
   const { id = "" } = useParams();
   const load = useLoad<Detail>(() => adminApi.orgOversightDetail(id).then((r) => r.data), [id]);
@@ -68,7 +61,7 @@ export default function BloodBankOversightDetail() {
 
   return (
     <div>
-      <div className="faint" style={{ marginBottom: 6 }}><Link to="/blood-banks">Verified blood banks</Link> / {o.name}</div>
+      <div style={{ marginBottom: 10 }}><Link to="/blood-banks/organizations" style={{ fontSize: 14, fontWeight: 700 }}>← Organizations</Link></div>
       <PageHeader
         title={o.name}
         subtitle={`${o.legalName} · ${o.province}${o.registrationNumber ? ` · Reg. ${o.registrationNumber}` : ""}${o.verifiedAt ? ` · Verified ${fmtDate(o.verifiedAt)}` : ""}`}
@@ -176,7 +169,7 @@ export default function BloodBankOversightDetail() {
               <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
                 {Object.entries(res).map(([k, n]) => <span key={k} className={`badge ${(REQUEST_STATUS[k] || { cls: "badge-muted" }).cls}`}>{(REQUEST_STATUS[k] || { label: k }).label}: {n}</span>)}
               </div>
-              <div style={{ marginTop: 8 }}><Link to={`/blood-banks?tab=requests`}>See requests</Link></div>
+              <div style={{ marginTop: 8 }}><Link to={`/blood-banks/requests`}>See requests</Link></div>
             </>
           )}
         </div>
@@ -186,7 +179,7 @@ export default function BloodBankOversightDetail() {
             <ul style={{ listStyle: "none", padding: 0, margin: "8px 0 0" }}>
               {d.activity.map((a) => (
                 <li key={a.id} style={{ padding: "6px 0", borderTop: "1px solid var(--line, #eee)", fontSize: 13 }}>
-                  {activityText(a)}{a.data?.reason && REASON_LABEL[a.data.reason] ? ` (${REASON_LABEL[a.data.reason]})` : ""}
+                  {activityWho(a) ? `${activityWho(a)}. ` : ""}{activityWhat(a)}
                   <span className="faint" style={{ marginLeft: 6 }} title={fmtDate(a.at, true)}>{timeAgo(a.at)}</span>
                 </li>
               ))}

@@ -62,3 +62,15 @@ export function roleLabel(role?: string): string {
 export function errMsg(err: any, fallback = "Something went wrong."): string {
   return err?.response?.data?.message || err?.message || fallback;
 }
+
+/** "27 Dec", with the year only when it isn't this one. */
+export function dayMonth(iso?: string | Date | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+}
+
+/** "27 Dec, 11:00 AM" */
+export function dayTime(iso?: string | Date | null): string {
+  return iso ? `${dayMonth(iso)}, ${new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : "—";
+}

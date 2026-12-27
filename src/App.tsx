@@ -6,11 +6,12 @@ import { RealtimeProvider } from "./context/RealtimeContext";
 import { NotificationsProvider } from "./context/NotificationsContext";
 import { SupportCallProvider } from "./context/SupportCallContext";
 import { OverlayProvider } from "./ui/overlays";
-// Blood bank applications review (F2). Kept on its own line so it merges cleanly with other work.
-import { OrganizationApplications, OrganizationApplication, OrganizationRequests, OrganizationRequest, BloodBankOversight, BloodBankOversightDetail } from "./lazyPages";
+import { OrganizationApplications, OrganizationApplication, OrganizationRequests, OrganizationRequest } from "./lazyPages";
+import { BloodBanksOverview, BloodBankLicences, BloodBankStockHealth, BloodBankActivityPage, BloodBankOrganizations, BloodBankOversightDetail, BloodBankRequests, BloodBankReports, BloodBankReview } from "./lazyPages";
 import { AmbulanceOversight, AmbulanceOversightDetail, HospitalOversight, HospitalOversightDetail } from "./lazyPages";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Layout from "./components/Layout";
+import BloodBanksArea, { BloodBanksHome } from "./components/BloodBanksArea";
 import ComingSoon from "./components/ComingSoon";
 import PageFallback from "./components/PageFallback";
 
@@ -43,8 +44,19 @@ export default function App() {
                   <Route path="/organization-applications/:id" element={<OrganizationApplication />} />
                   <Route path="/organization-requests" element={<OrganizationRequests />} />
                   <Route path="/organization-requests/:id" element={<OrganizationRequest />} />
-                  <Route path="/blood-banks" element={<BloodBankOversight />} />
-                  <Route path="/blood-banks/:id" element={<BloodBankOversightDetail />} />
+                  <Route path="/blood-banks" element={<BloodBanksArea />}>
+                    <Route index element={<BloodBanksHome><BloodBanksOverview /></BloodBanksHome>} />
+                    <Route path="applications" element={<OrganizationApplications key="blood-banks" bloodBanks />} />
+                    <Route path="applications/:id" element={<BloodBankReview />} />
+                    <Route path="licences" element={<BloodBankLicences />} />
+                    <Route path="organizations" element={<BloodBankOrganizations />} />
+                    <Route path="organizations/:id" element={<BloodBankOversightDetail />} />
+                    <Route path="stock" element={<BloodBankStockHealth />} />
+                    <Route path="requests" element={<BloodBankRequests />} />
+                    <Route path="reports" element={<BloodBankReports />} />
+                    <Route path="activity" element={<BloodBankActivityPage />} />
+                    <Route path="*" element={<Navigate to="/blood-banks" replace />} />
+                  </Route>
                   <Route path="/ambulance-services" element={<AmbulanceOversight />} />
                   <Route path="/ambulance-services/:id" element={<AmbulanceOversightDetail />} />
                   <Route path="/hospital-services" element={<HospitalOversight />} />

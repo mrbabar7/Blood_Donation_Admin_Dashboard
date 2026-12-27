@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { NAV } from "../nav";
+import { BLOOD_BANKS, NAV, mayOpen } from "../nav";
 import { adminApi } from "../api/admin";
 import { useAdminAuth } from "../context/AdminAuthContext";
 import Icon from "../ui/Icon";
@@ -30,8 +30,8 @@ export default function CommandPalette({ open, onClose }: { open: boolean; onClo
   const rows: Row[] = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const pages: Row[] = [];
-    NAV.forEach((g) => g.items.forEach((i) => {
-      if (i.perm && !hasPermission(i.perm)) return;
+    [...NAV, { title: "Blood Banks", items: BLOOD_BANKS.slice(1) }].forEach((g) => g.items.forEach((i) => {
+      if (!mayOpen(i, hasPermission)) return;
       const hay = `${i.label} ${g.title} ${i.keywords || ""}`.toLowerCase();
       if (!needle || hay.includes(needle)) pages.push({ key: i.to, group: "Go to", label: i.label, sub: g.title, icon: i.icon, run: () => navigate(i.to) });
     }));

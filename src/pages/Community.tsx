@@ -64,7 +64,7 @@ export default function Community() {
           </div>
 
           <div className="card card-flush">
-            <div className="row" style={{ padding: "14px 18px", borderBottom: "1px solid var(--border)" }}><h2 className="card-title" style={{ margin: 0 }}>Organisations</h2><div className="spacer" />{pendingOrgs > 0 && <button className="btn btn-sm btn-primary" onClick={() => navigate("/organization-applications")}>{pendingOrgs} to verify</button>}</div>
+            <div className="row" style={{ padding: "14px 18px", borderBottom: "1px solid var(--border)" }}><h2 className="card-title" style={{ margin: 0 }}>Organisations</h2><div className="spacer" />{pendingOrgs > 0 && <button className="btn btn-sm btn-primary" onClick={() => navigate(o.organisations.bloodbanks?.pending ? "/blood-banks/applications" : "/organization-applications")}>{pendingOrgs} to verify</button>}</div>
             <div className="table-wrap"><table>
               <thead><tr><th>Type</th><th>Listed</th><th>Verified</th><th>Awaiting</th><th /></tr></thead>
               <tbody>{orgs.map(([k, v]) => (

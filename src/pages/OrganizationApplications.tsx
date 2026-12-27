@@ -7,7 +7,7 @@ import { Empty, PageHeader, Pager, SearchInput, SkeletonRows, Tabs, useDebounced
 import { fmtDate, timeAgo } from "../ui/format";
 import { standingBadge } from "../components/OrganizationStanding";
 
-// Blood Bank applications waiting for review, being reviewed, and decided (feature F2).
+// Applications waiting for review, being reviewed, and decided (feature F2).
 export type QueueRow = {
   id: string; type?: string; status: string; organizationStatus: string | null; standing?: string | null; sentBack?: boolean; approvalProposedBy?: string; name: string; legalName: string; city: string; province: string;
   licenceNumber: string; licenceExpiry: string; submittedAt: string; resubmittedAt: string | null; waitingSince: string;
@@ -47,7 +47,8 @@ export const ORG_TYPE_LABEL: Record<string, string> = { bloodbank: "Blood bank",
 
 const daysSince = (iso?: string | null) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : 0);
 
-export default function OrganizationApplications() {
+/** The queue of blood banks, or the one of ambulance services and hospitals. */
+export default function OrganizationApplications({ bloodBanks = false }: { bloodBanks?: boolean }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = (params.get("tab") as Tab) || "new";
@@ -55,7 +56,7 @@ export default function OrganizationApplications() {
   const [type, setType] = useState("");
   const [page, setPage] = useState(1);
   const dq = useDebounced(q, 300);
-  const load = useLoad<Data>(() => adminApi.orgApps({ tab, q: dq, type: type || undefined, page }).then((r) => r.data), [tab, dq, type, page]);
+  const load = useLoad<Data>(() => adminApi.orgApps({ tab, q: dq, type: bloodBanks ? "bloodbank" : type || "ambulance,hospital", page }).then((r) => r.data), [tab, dq, type, page]);
   useLiveRefresh("verification", load.reload);
 
   const counts = load.data?.counts || {};
@@ -66,8 +67,9 @@ export default function OrganizationApplications() {
   return (
     <div>
       <PageHeader
-        title="Organization applications"
-        subtitle="Blood banks, ambulance services and hospitals. Check each application, hold the video verification call, then approve, reject or ask for corrections. Only verified organizations go live."
+        title={bloodBanks ? "Applications" : "Organization applications"}
+        subtitle={bloodBanks ? "One person checks an application and holds the video call. A different person then decides. Only approved banks are public."
+          : "Ambulance services and hospitals. Check each application, hold the video verification call, then approve, reject or ask for corrections. Only verified organizations go live."}
       />
       <Tabs<Tab>
         value={tab}
@@ -76,12 +78,11 @@ export default function OrganizationApplications() {
       />
       <div className="toolbar" style={{ marginTop: 14 }}>
         <SearchInput value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Search name, licence number or city" width={320} />
-        <select className="select" style={{ width: 200 }} value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} aria-label="Type">
+        {!bloodBanks && <select className="select" style={{ width: 200 }} value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} aria-label="Type">
           <option value="">All types</option>
-          <option value="bloodbank">Blood banks</option>
           <option value="ambulance">Ambulance services</option>
           <option value="hospital">Hospitals</option>
-        </select>
+        </select>}
       </div>
 
       {load.loading && !load.data ? <div className="card"><SkeletonRows rows={5} cols={5} /></div>
@@ -98,14 +99,14 @@ export default function OrganizationApplications() {
                 const badge = (x.status === "approved" && standingBadge(x.standing, x.organizationStatus)) || STATUS_BADGE[x.status] || { label: x.status, cls: "badge-muted" };
                 const waited = daysSince(x.waitingSince);
                 return (
-                  <tr key={x.id} className="clickable" onClick={() => navigate(`/organization-applications/${x.id}`)}>
+                  <tr key={x.id} className="clickable" onClick={() => navigate(`${bloodBanks ? "/blood-banks/applications" : "/organization-applications"}/${x.id}`)}>
                     <td>
                       <div className="row" style={{ gap: 8 }}>
                         <strong>{x.name}</strong>
                         {x.flags.length > 0 && <span title={x.flags.map((f) => FLAG_LABEL[f] || f).join(", ")} style={{ color: "var(--crimson)", display: "inline-flex" }}><Icon name="alert" size={15} /></span>}
                         {x.resubmittedAt && x.status === "submitted" && <span className="badge badge-teal">Corrected</span>}
                       </div>
-                      <div className="muted" style={{ fontSize: 12.5 }}>{ORG_TYPE_LABEL[x.type || "bloodbank"]}{x.legalName !== x.name ? ` · ${x.legalName}` : ""}</div>
+                      <div className="muted" style={{ fontSize: 12.5 }}>{[bloodBanks ? "" : ORG_TYPE_LABEL[x.type || ""], x.legalName !== x.name ? x.legalName : ""].filter(Boolean).join(" · ")}</div>
                     </td>
                     <td>{x.city}</td>
                     <td><span className="num">{x.licenceNumber}</span><div className="faint" style={{ fontSize: 12 }}>Expires {fmtDate(x.licenceExpiry)}</div></td>

@@ -1,7 +1,22 @@
 // Single source of truth for navigation: powers the sidebar, the ⌘K palette and permission hiding.
 // `perm` values mirror the backend's config/adminPermissions.js — the server remains the real gate.
-export type NavItem = { label: string; to: string; icon: string; perm?: string; badge?: "unreadChats" | "pendingVerification" | "staleRequests" | "openFlags" | "missedCalls"; keywords?: string };
+export type NavItem = { label: string; to: string; icon: string; perm?: string; /** Or any one of these. */ anyPerm?: string[]; badge?: "unreadChats" | "pendingBloodBanks" | "pendingOthers" | "staleRequests" | "openFlags" | "missedCalls"; keywords?: string };
 export type NavGroup = { title: string; items: NavItem[] };
+
+/** The Blood Banks area's own menu. */
+export const BLOOD_BANKS: NavItem[] = [
+  { label: "Overview", to: "/blood-banks", icon: "drop", perm: "monitor_organizations", keywords: "attention monitoring" },
+  { label: "Applications", to: "/blood-banks/applications", icon: "drop", perm: "approve_verification", badge: "pendingBloodBanks", keywords: "review verify pbta licence video call approve reject corrections verification queue" },
+  { label: "Licences", to: "/blood-banks/licences", icon: "drop", perm: "monitor_organizations", keywords: "pbta expiry renewal expired" },
+  { label: "Organizations", to: "/blood-banks/organizations", icon: "drop", perm: "monitor_organizations", keywords: "verified blood banks branches team suspend" },
+  { label: "Stock health", to: "/blood-banks/stock", icon: "drop", perm: "monitor_organizations", keywords: "bags units inventory expiring" },
+  { label: "Requests", to: "/blood-banks/requests", icon: "drop", perm: "monitor_organizations", keywords: "blood requests waiting held" },
+  { label: "Reports", to: "/blood-banks/reports", icon: "drop", perm: "monitor_organizations", keywords: "csv period collected" },
+  { label: "Activity", to: "/blood-banks/activity", icon: "drop", perm: "monitor_organizations", keywords: "log history feed" },
+];
+
+/** Whether someone with these permissions sees an entry. */
+export const mayOpen = (item: NavItem, hasPermission: (p: string) => boolean) => (item.anyPerm ? item.anyPerm.some(hasPermission) : !item.perm || hasPermission(item.perm));
 
 export const NAV: NavGroup[] = [
   { title: "Overview", items: [
@@ -19,9 +34,9 @@ export const NAV: NavGroup[] = [
     { label: "Donors", to: "/donors", icon: "drop", perm: "view_donors_requests", keywords: "blood donors suspend flag" },
     { label: "Blood requests", to: "/requests", icon: "heart", perm: "view_donors_requests", badge: "staleRequests", keywords: "emergency seeker" },
     { label: "Request cases", to: "/cases", icon: "alert", perm: "handle_cases", keywords: "needs attention failure appeal evidence restriction outcome admin review" },
-    { label: "Organization applications", to: "/organization-applications", icon: "drop", perm: "approve_verification", badge: "pendingVerification", keywords: "blood bank ambulance hospital phc rescue 1122 verify pbta licence video call approve reject corrections organization applications verification queue organisations" },
-    { label: "Organization requests", to: "/organization-requests", icon: "key", perm: "approve_verification", keywords: "licence renewal ownership transfer owner organization requests" },
-    { label: "Verified blood banks", to: "/blood-banks", icon: "drop", perm: "monitor_organizations", keywords: "blood banks oversight monitoring stock requests report licence verified organizations" },
+    { label: "Blood Banks", to: "/blood-banks", icon: "drop", anyPerm: ["approve_verification", "monitor_organizations"], badge: "pendingBloodBanks", keywords: "applications licences stock requests reports activity pbta" },
+    { label: "Organization applications", to: "/organization-applications", icon: "building", perm: "approve_verification", badge: "pendingOthers", keywords: "ambulance hospital phc rescue 1122 verify licence video call approve reject corrections organization applications verification queue organisations" },
+    { label: "Organization requests", to: "/organization-requests", icon: "key", perm: "approve_verification", keywords: "licence renewal ownership transfer new branch owner organization requests blood bank ambulance hospital" },
     { label: "Verified ambulance services", to: "/ambulance-services", icon: "truck", perm: "monitor_organizations", keywords: "ambulance oversight fleet vehicles rescue 1122 registration drivers dispatch trips emergency verified organizations" },
     { label: "Verified hospitals", to: "/hospital-services", icon: "hospital", perm: "monitor_organizations", keywords: "hospital oversight departments services beds patient requests phc punjab healthcare commission licence verified organizations" },
   ]},

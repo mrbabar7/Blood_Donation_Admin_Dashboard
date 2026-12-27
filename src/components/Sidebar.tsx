@@ -3,7 +3,7 @@ import { NavLink, useLocation } from "react-router-dom";
 import { preloadRoute } from "../lazyPages";
 import { useAdminAuth } from "../context/AdminAuthContext";
 import { useRealtime } from "../context/RealtimeContext";
-import { NAV } from "../nav";
+import { NAV, mayOpen } from "../nav";
 import Icon from "../ui/Icon";
 import { Avatar } from "../ui/kit";
 import { roleLabel } from "../ui/format";
@@ -37,7 +37,7 @@ export default function Sidebar({ collapsed, open, onNavigate }: { collapsed: bo
 
       <nav className="side-scroll">
         {NAV.map((g) => {
-          const items = g.items.filter((i) => !i.perm || hasPermission(i.perm));
+          const items = g.items.filter((i) => mayOpen(i, hasPermission));
           if (items.length === 0) return null;
           return (
             <div className="side-group" key={g.title}>
