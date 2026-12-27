@@ -23,7 +23,7 @@ type Video = {
 type Doc = { id: string; kind: string; status: string; mimeType: string; bytes: number; originalName?: string; uploadedAt: string; endedAt?: string | null; erasedAt?: string | null };
 type App = {
   id: string; type?: string; status: string; revision: number;
-  form?: number; newBloodBank?: boolean; services?: Services; doctor?: Doctor; secondChecks?: string[];
+  form?: number; services?: Services; doctor?: Doctor; secondChecks?: string[];
   organization: Record<string, string> & { legalFormLabel: string };
   branch: Record<string, any>;
   representative: { fullName: string; designation: string; cnic: string; isOwner: boolean | null };
@@ -236,7 +236,7 @@ export default function OrganizationApplication() {
           title={standing && standing.label !== "Verified" ? standing.label : `Verified ${kind.toLowerCase()}`}
           actions={ownerLeft
             ? <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={() => setModal("transfer")}>Start ownership transfer</button>
-            : <StandingActions applicationId={app.id} status={org.status} suspension={org.suspension} name={name} collections={!!app.newBloodBank} revision={app.revision}
+            : <StandingActions applicationId={app.id} status={org.status} suspension={org.suspension} name={name} collections={app.type === "bloodbank"} revision={app.revision}
                 onDone={(a) => (a?.review ? setApp(a) : load.reload())} />}
         >
           <div style={{ fontSize: 13.5 }}>

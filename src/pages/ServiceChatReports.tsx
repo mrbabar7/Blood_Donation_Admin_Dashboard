@@ -11,7 +11,7 @@ import { errMsg, fmtDate, timeAgo } from "../ui/format";
 export const REPORT_REASON: Record<string, string> = {
   harassment: "Harassment", spam: "Spam", scam: "Scam or money request", inappropriate: "Inappropriate", privacy: "Shares private details", other: "Something else",
 };
-const KIND: Record<string, string> = { bloodbank_reservation: "Blood reservation", ambulance_trip: "Ambulance trip", hospital_request: "Hospital request" };
+const KIND: Record<string, string> = { bloodbank_request: "Blood bank request", ambulance_trip: "Ambulance trip", hospital_request: "Hospital request" };
 const SIDE: Record<string, string> = { user: "the person", org: "organization staff" };
 
 /** What an edited message said before, oldest first. */

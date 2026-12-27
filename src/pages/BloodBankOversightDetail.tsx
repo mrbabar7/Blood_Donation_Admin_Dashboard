@@ -7,7 +7,7 @@ import { useAdminAuth } from "../context/AdminAuthContext";
 import { useConfirm, useToast } from "../ui/overlays";
 import { errMsg } from "../ui/format";
 import { OversightActions, RequestLink, StandingBadge, StopModal, Suspension } from "../components/OrganizationStanding";
-import { DECLINE_LABEL, RES_STATUS, minutes } from "./BloodBankOversight";
+import { REASON_LABEL, REQUEST_STATUS, minutes } from "./BloodBankOversight";
 
 // One verified blood bank for the admin team (F9): standing, branches and licences, what
 // the public sees, stock, team, requests, the last 30 days and the activity feed.
@@ -17,15 +17,14 @@ type Branch = {
   paused?: boolean; pausedByOwner?: Pause; pausedByPlatform?: Pause;
   id: string; name: string; isMain: boolean; status: string; city: string; fullAddress: string; phone: string; location: { latitude: number; longitude: number } | null;
   licence: { number: string; expiryDate: string; daysLeft: number }; listed: boolean; hiddenReason: string; listingId: string | null;
-  stock: { bloodGroup: string; level: string }[]; stockUpdatedAt: string | null; hasUnits: boolean; unitsByGroup: Record<string, number>; closedReason: string;
+  stock: { bloodGroup: string; level: string }[]; stockUpdatedAt: string | null; unitsByGroup: Record<string, number>; closedReason: string;
 };
 type Detail = {
-  newBloodBank?: boolean;
   organization: { id: string; applicationId: string; name: string; legalName: string; legalForm: string; registrationNumber: string; province: string; status: string; standing?: string; verifiedAt: string | null; suspension: Suspension | null };
   branches: Branch[];
   team: { id: string; name: string; email: string; phone: string; role: string; branchIds: string[]; since: string }[];
   requests: { id: string; type: string; status: string; open: boolean; createdAt: string }[];
-  reservations30d: { byStatus: Record<string, number>; medianAnswerMinutes: number | null };
+  bloodRequests30d: { byStatus: Record<string, number>; medianAnswerMinutes: number | null };
   stock30d: { type: string; reason: string; units: number }[];
   activity: { id: string; type: string; actorName: string; actorType: string; at: string; data: Record<string, any> }[];
 };
@@ -54,7 +53,7 @@ export default function BloodBankOversightDetail() {
   if (load.loading && !d) return <div className="card"><SkeletonRows rows={6} cols={4} /></div>;
   if (load.error || !d) return <Empty icon="alert" title="Couldn't load this blood bank" hint={load.error} action={<button className="btn btn-outline" onClick={load.reload}>Try again</button>} />;
   const o = d.organization;
-  const mayPause = !!d.newBloodBank && hasPermission("suspend_organizations") && ["verified", "suspended"].includes(o.status);
+  const mayPause = hasPermission("suspend_organizations") && ["verified", "suspended"].includes(o.status);
   const change = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true);
     try { await fn(); toast.success(done); setPausing(null); load.reload(); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
@@ -63,7 +62,7 @@ export default function BloodBankOversightDetail() {
     if (await confirm({ title: `Resume ${b.name}?`, message: b.pausedByOwner ? "The bank paused this branch as well, so it stays closed until they resume it too." : "It is shown again and can take requests.", confirmLabel: "Resume" })) change(() => adminApi.resumeBranch(o.id, b.id), "Branch resumed");
   };
   const branchName = (bid: string) => d.branches.find((b) => b.id === bid)?.name || "A branch";
-  const res = d.reservations30d.byStatus;
+  const res = d.bloodRequests30d.byStatus;
   const received = Object.values(res).reduce((a, n) => a + n, 0);
   const out = (type: string) => d.stock30d.filter((x) => x.type === type).reduce((a, x) => a + x.units, 0);
 
@@ -73,7 +72,7 @@ export default function BloodBankOversightDetail() {
       <PageHeader
         title={o.name}
         subtitle={`${o.legalName} · ${o.province}${o.registrationNumber ? ` · Reg. ${o.registrationNumber}` : ""}${o.verifiedAt ? ` · Verified ${fmtDate(o.verifiedAt)}` : ""}`}
-        actions={<><StandingBadge standing={o.standing} status={o.status} /><OversightActions org={o} collections={!!d.newBloodBank} onDone={load.reload} /></>}
+        actions={<><StandingBadge standing={o.standing} status={o.status} /><OversightActions org={o} collections onDone={load.reload} /></>}
       />
       {o.status === "suspended" && o.suspension && (
         <div className="card" style={{ borderColor: "var(--crimson)", marginBottom: 16 }}>
@@ -87,9 +86,9 @@ export default function BloodBankOversightDetail() {
       )}
 
       <div className="grid grid-stack" style={{ gridTemplateColumns: "repeat(4, minmax(0,1fr))", marginBottom: 16 }}>
-        <Stat label="Reservations, 30 days" value={received} hint={res.fulfilled ? `${res.fulfilled} handed over` : undefined} />
-        <Stat label="Median time to answer" value={minutes(d.reservations30d.medianAnswerMinutes)} tone={d.reservations30d.medianAnswerMinutes != null && d.reservations30d.medianAnswerMinutes > 120 ? "hot" : undefined} />
-        <Stat label="Expired, 30 days" value={res.expired || 0} tone={res.expired ? "warn" : undefined} hint="Unanswered or not collected" />
+        <Stat label="Requests, 30 days" value={received} hint={res.collected ? `${res.collected} collected` : undefined} />
+        <Stat label="Median time to answer" value={minutes(d.bloodRequests30d.medianAnswerMinutes)} tone={d.bloodRequests30d.medianAnswerMinutes != null && d.bloodRequests30d.medianAnswerMinutes > 120 ? "hot" : undefined} />
+        <Stat label="Not answered, 30 days" value={res.not_answered || 0} tone={res.not_answered ? "warn" : undefined} hint={res.not_collected ? `${res.not_collected} held but not collected` : undefined} />
         <Stat label="Units issued / discarded / expired" value={`${out("issued")} / ${out("discarded")} / ${out("expired")}`} />
       </div>
 
@@ -124,12 +123,12 @@ export default function BloodBankOversightDetail() {
                 {GROUPS.map((g) => {
                   const lvl = b.stock.find((s) => s.bloodGroup === g)?.level || "none";
                   const L = LEVEL[lvl] || LEVEL.none;
-                  return <span key={g} className={`badge ${L.cls}`}>{g} {L.label}{b.hasUnits ? ` · ${b.unitsByGroup[g] || 0}` : ""}</span>;
+                  return <span key={g} className={`badge ${L.cls}`}>{g} {L.label} · {b.unitsByGroup[g] || 0}</span>;
                 })}
               </div>
               <div className="faint" style={{ fontSize: 12, marginTop: 6 }}>
-                {b.hasUnits ? "Levels follow the units recorded in the branch inventory." : "Levels set by hand; this branch doesn't record units yet."}
-                {" "}{b.stockUpdatedAt ? `Updated ${timeAgo(b.stockUpdatedAt)}.` : "Never updated."}
+                Bags free to give, from the branch's own stock records.{" "}
+                {b.stockUpdatedAt ? `Updated ${timeAgo(b.stockUpdatedAt)}.` : "Never updated."}
               </div>
             </>
           )}
@@ -173,11 +172,11 @@ export default function BloodBankOversightDetail() {
           )}
           {Object.keys(res).length > 0 && (
             <>
-              <strong style={{ display: "block", marginTop: 14 }}>Reservations in 30 days</strong>
+              <strong style={{ display: "block", marginTop: 14 }}>Blood requests in 30 days</strong>
               <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
-                {Object.entries(res).map(([k, n]) => <span key={k} className={`badge ${(RES_STATUS[k] || { cls: "badge-muted" }).cls}`}>{(RES_STATUS[k] || { label: k }).label}: {n}</span>)}
+                {Object.entries(res).map(([k, n]) => <span key={k} className={`badge ${(REQUEST_STATUS[k] || { cls: "badge-muted" }).cls}`}>{(REQUEST_STATUS[k] || { label: k }).label}: {n}</span>)}
               </div>
-              <div style={{ marginTop: 8 }}><Link to={`/blood-banks?tab=reservations`}>See reservations</Link></div>
+              <div style={{ marginTop: 8 }}><Link to={`/blood-banks?tab=requests`}>See requests</Link></div>
             </>
           )}
         </div>
@@ -187,7 +186,7 @@ export default function BloodBankOversightDetail() {
             <ul style={{ listStyle: "none", padding: 0, margin: "8px 0 0" }}>
               {d.activity.map((a) => (
                 <li key={a.id} style={{ padding: "6px 0", borderTop: "1px solid var(--line, #eee)", fontSize: 13 }}>
-                  {activityText(a)}{a.data?.reason && DECLINE_LABEL[a.data.reason] ? ` (${DECLINE_LABEL[a.data.reason]})` : ""}
+                  {activityText(a)}{a.data?.reason && REASON_LABEL[a.data.reason] ? ` (${REASON_LABEL[a.data.reason]})` : ""}
                   <span className="faint" style={{ marginLeft: 6 }} title={fmtDate(a.at, true)}>{timeAgo(a.at)}</span>
                 </li>
               ))}
