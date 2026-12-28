@@ -38,7 +38,7 @@ const thread = {
 };
 const report = { id: "r1", reason: "scam", reporterSide: "user", status: "open", createdAt: at, kind: "bloodbank_request", organization: { name: "City BB" } };
 
-async function open(path) {
+async function open(path, chat = thread) {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   const calls = []; const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -49,7 +49,7 @@ async function open(path) {
     const body = p.endsWith("/auth/me") ? { success: true, admin: { id: "me1", name: "Sara", role: "super_admin", email: "a@x", permissions: ["monitor_chats"] } }
       : p.endsWith("/admin/chats") ? { success: true, conversations: [{ requestId: PRIVATE, participants: users, messageCount: 3, openFlags: 0, bloodType: "O+", requestStatus: "Accepted", lastAt: at }], pagination: { currentPage: 1, totalPages: 1, total: 1 } }
       : needsReason ? { success: false, code: "REASON_REQUIRED", message: "Write why you need to open it." }
-      : p.endsWith(`/admin/chats/${PRIVATE}`) ? thread
+      : p.endsWith(`/admin/chats/${PRIVATE}`) ? chat
       : p.endsWith("/admin/service-chat-reports") ? { success: true, items: [report], total: 1, page: 1, limit: 20 }
       : p.endsWith("/admin/service-chat-reports/r1") ? { success: true, report, reportedUser: null, conversation: { kind: report.kind, organization: report.organization }, messages: [{ id: "s1", side: "org", senderName: "Omar", type: "deleted", text: "", createdAt: at, reported: true, deletedBySender: true, originalText: "Pay 5000 first", edits: [{ text: "Pay 9000 first", at }] }] }
       : { success: true };
@@ -91,6 +91,20 @@ test("a service chat report shows the deleted and earlier text", async () => {
   assert.ok(await page.getByText("Deleted by sender").isVisible());
   await page.getByText("1 earlier version").click();
   assert.ok(await page.getByText("Pay 9000 first").isVisible());
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("a person who deleted the account can't be warned or restricted; the other one still can", async () => {
+  const gone = { _id: "u1", name: "Deleted account", role: "seeker", deleted: true };
+  const { page, errors } = await open("/chat-monitor?tab=chats", { ...thread, users: [gone, users[1]] });
+  await page.getByText("Hina").first().click();
+  await page.getByLabel("Reason").fill("Support ticket 12");
+  await page.getByRole("button", { name: "Open conversation" }).click();
+  await page.getByText("Come at 5").waitFor();
+  assert.ok(await page.getByText("Deleted account", { exact: true }).first().isVisible());
+  for (const name of ["Warn", "Restrict"]) assert.equal(await page.getByRole("button", { name, exact: true }).count(), 1, name);
+  assert.equal(await page.getByRole("link", { name: "Profile", exact: true }).count(), 1);
   assert.deepEqual(errors, []);
   await page.close();
 });
