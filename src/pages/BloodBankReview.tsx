@@ -93,7 +93,7 @@ function Documents({ app, onOpen }: { app: Application; onOpen: (d: ApplicationD
           {r.parts.map(([label, d]) => <button key={d.id} className="bb-open" aria-label={`${label === "Open" ? "Open" : `Open ${label.toLowerCase()} of`} ${r.label}`} onClick={() => onOpen(d)}>{label}</button>)}
         </div>
       ))}
-      {erased && <div className="bb-small">The CNIC pictures were deleted on {fmtDate(erased.erasedAt)}, to protect the person's identity. The check stays on record.</div>}
+      {erased && <div className="bb-small">{app.documents.some((d) => d.status === "erased" && !d.kind.startsWith("cnic")) ? "This applicant's documents were" : "The CNIC pictures were"} deleted on {fmtDate(erased.erasedAt)}, to protect the person's identity. The checks stay on record.</div>}
       {earlier.length > 0 && (
         <details>
           <summary className="bb-small" style={{ cursor: "pointer" }}>Earlier versions ({earlier.length})</summary>

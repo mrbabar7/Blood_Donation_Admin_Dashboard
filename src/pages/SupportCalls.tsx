@@ -295,11 +295,12 @@ function CallDrawer({ id, onClose, onChanged, onOpen }: { id: string | null; onC
               <div key={k} style={{ background: "var(--surface-alt)", borderRadius: 10, padding: "10px 12px" }}><div className="faint" style={{ fontSize: 11.5 }}>{k}</div><div style={{ fontWeight: 600 }}>{v}</div></div>
             ))}
           </div>
-          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+          {!u && <div className="faint" style={{ fontSize: 13 }}>This person deleted their account and can't be contacted.</div>}
+          {u && <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
             <Link to={`/users?open=${c.userId}`} className="btn btn-outline btn-sm"><Icon name="user" size={14} />Profile</Link>
             <button className="btn btn-outline btn-sm" onClick={() => navigate(`/support?user=${c.userId}`)}><Icon name="chat" size={14} />Message</button>
             {c.status === "missed" && <button className="btn btn-primary btn-sm" disabled={busy} onClick={callback}><Icon name="bell" size={14} />Tell them we'll help</button>}
-          </div>
+          </div>}
 
           <div>
             <div className="muted" style={{ fontSize: 12.5, fontWeight: 600, marginBottom: 8 }}>Timeline</div>

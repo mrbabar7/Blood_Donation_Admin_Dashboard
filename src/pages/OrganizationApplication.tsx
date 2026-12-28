@@ -185,7 +185,7 @@ export default function OrganizationApplication() {
                 <button className="btn btn-outline btn-sm" onClick={() => openDoc(d)}><Icon name="eye" size={14} />Open</button>
               </div>
             ))}
-            {erased.length > 0 && <div className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>The CNIC pictures were deleted {fmtDate(erased[0].erasedAt)}, to protect the person's identity. The identity check stays on record.</div>}
+            {erased.length > 0 && <div className="faint" style={{ fontSize: 12.5, marginTop: 8 }}>{erased.every((d) => d.kind.startsWith("cnic")) ? "The CNIC pictures were" : "This applicant's documents were"} deleted {fmtDate(erased[0].erasedAt)}, to protect the person's identity. The checks stay on record.</div>}
             {earlier.length > 0 && <details style={{ marginTop: 8 }}><summary className="muted" style={{ fontSize: 13, cursor: "pointer" }}>Earlier versions ({earlier.length})</summary>
               {earlier.map((d) => (
                 <div key={d.id} className="row" style={{ padding: "6px 0" }}>
