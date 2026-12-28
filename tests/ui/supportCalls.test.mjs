@@ -159,3 +159,16 @@ test("without the permission there is no menu item and no console", async () => 
   assert.equal(await toggle(page).count(), 0);
   await context.close();
 });
+
+test("the call timer waits for the audio, not for the Answer button", async () => {
+  const { page, live, status, context } = await open();
+  await status("Available");
+  ring(live);
+  await page.getByRole("button", { name: "Answer" }).click();
+  await page.getByText("CONNECTING…").waitFor();
+  await page.waitForTimeout(2200);
+  await page.getByText("00:00", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "End call" }).click();
+  await page.getByText("0m 0s").waitFor();
+  await context.close();
+});
