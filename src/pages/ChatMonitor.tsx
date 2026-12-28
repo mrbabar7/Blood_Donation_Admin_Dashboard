@@ -279,11 +279,12 @@ function ThreadDrawer({ requestId, onClose, onChanged }: { requestId: string | n
                   <div className="row" style={{ gap: 8 }}><Avatar name={u.name} src={u.profilePicture} online={u.isOnline} size={32} /><div style={{ minWidth: 0 }}><div className="truncate" style={{ fontWeight: 600 }}>{u.name}</div><span className={`badge ${u.role === "donor" ? "badge-coral" : "badge-indigo"}`} style={{ fontSize: 11 }}>{u.role}</span></div></div>
                   {muted && <div className="badge badge-amber" style={{ marginTop: 8 }}>Chat restricted until {fmtDate(u.chatMutedUntil, true)}</div>}
                   {u.isBanned && <div className="badge badge-coral" style={{ marginTop: 8 }}>Banned</div>}
-                  <div className="row" style={{ gap: 6, marginTop: 10, flexWrap: "wrap" }}>
+                  {/* A deleted account can't be warned, restricted or opened */}
+                  {!u.deleted && <div className="row" style={{ gap: 6, marginTop: 10, flexWrap: "wrap" }}>
                     <button className="btn btn-outline btn-sm" onClick={() => warn(u)}>Warn</button>
                     {muted ? <button className="btn btn-outline btn-sm" onClick={() => unmute(u)}>Restore chat</button> : <button className="btn btn-danger btn-sm" onClick={() => mute(u)}>Restrict</button>}
                     <Link to={`/users?open=${u._id}`} className="btn btn-ghost btn-sm">Profile</Link>
-                  </div>
+                  </div>}
                 </div>
               );
             })}
