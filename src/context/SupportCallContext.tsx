@@ -14,7 +14,7 @@ import { QUALITY_COLOR, QUALITY_LABEL, Quality, rateQuality, readCallStats, star
 // A global provider so an incoming call rings on ANY page, not just the Calls screen.
 
 type Incoming = { callId: string; userId: string; userName: string; userRole: string; startedAt: string };
-type Active = { callId: string; userId: string; userName: string; userRole: string; answeredAt: number; state: "connecting" | "connected" | "reconnecting" };
+type Active = { callId: string; userId: string; userName: string; userRole: string; /** When the audio connected: the call is timed from here. */ connectedAt: number | null; state: "connecting" | "connected" | "reconnecting" };
 type WrapUp = { callId: string; userId: string; userName: string; seconds: number; notes: string };
 type CallerCtx = { user: any; donor: any; calls: { total: number; missed: number; last: any }; chat: any };
 
@@ -27,6 +27,7 @@ const Ctx = createContext<{ status: SupportStatus; available: boolean; saving: b
 export const useSupportCall = () => useContext(Ctx);
 
 const RING_SECONDS = 60;
+const secondsOf = (a: Active, now: number) => (a.connectedAt ? Math.max(0, Math.round((now - a.connectedAt) / 1000)) : 0);
 
 export function SupportCallProvider({ children }: { children: React.ReactNode }) {
   const { admin, hasPermission } = useAdminAuth();
@@ -112,10 +113,10 @@ export function SupportCallProvider({ children }: { children: React.ReactNode })
     setMuted(false); setLevel(0); setQuality("unknown"); setMinimized(false);
   }, []);
 
-  const finish = useCallback((callId: string, userName: string, startedMs: number, userId = "") => {
+  const finish = useCallback((a: Active) => {
     cleanupMedia();
     setActive(null);
-    setWrapUp({ callId, userId, userName, seconds: Math.max(0, Math.round((Date.now() - startedMs) / 1000)), notes: notesRef.current });
+    setWrapUp({ callId: a.callId, userId: a.userId, userName: a.userName, seconds: secondsOf(a, Date.now()), notes: notesRef.current });
     setNotes("");
   }, [cleanupMedia]);
 
@@ -143,7 +144,7 @@ export function SupportCallProvider({ children }: { children: React.ReactNode })
       pc.ontrack = (e) => { if (audioRef.current) { audioRef.current.srcObject = e.streams[0]; audioRef.current.play().catch(() => {}); } };
       pc.onconnectionstatechange = () => {
         const st = pc.connectionState;
-        setActive((a) => (a && a.callId === c.callId ? { ...a, state: st === "connected" ? "connected" : st === "disconnected" ? "reconnecting" : a.state } : a));
+        setActive((a) => (a && a.callId === c.callId ? { ...a, connectedAt: a.connectedAt ?? (st === "connected" ? Date.now() : null), state: st === "connected" ? "connected" : st === "disconnected" ? "reconnecting" : a.state } : a));
         if (st === "failed") toast.error("The audio connection failed. Ask the caller to try again.");
       };
 
@@ -155,7 +156,7 @@ export function SupportCallProvider({ children }: { children: React.ReactNode })
         return;
       }
       setIncoming([]);
-      setActive({ callId: c.callId, userId: c.userId, userName: c.userName, userRole: c.userRole, answeredAt: Date.now(), state: "connecting" });
+      setActive({ callId: c.callId, userId: c.userId, userName: c.userName, userRole: c.userRole, connectedAt: null, state: "connecting" });
     } catch (e) {
       cleanupMedia();
       toast.error(errMsg(e, "Couldn't start the call."));
@@ -168,7 +169,7 @@ export function SupportCallProvider({ children }: { children: React.ReactNode })
     const a = activeRef.current;
     if (!a) return;
     emit("support_call:end", { callId: a.callId });
-    finish(a.callId, a.userName, a.answeredAt, a.userId);
+    finish(a);
   };
 
   const toggleMute = () => {
@@ -198,7 +199,7 @@ export function SupportCallProvider({ children }: { children: React.ReactNode })
         const a = activeRef.current;
         if (a && a.callId !== p?.callId) {
           toast.info("The call ended while the dashboard was disconnected.");
-          finish(a.callId, a.userName, a.answeredAt, a.userId);
+          finish(a);
         }
       }),
       subscribe("support_call:status", (p: any) => { setAvailableState(!!p?.available); setServerCallId(p?.callId ?? null); }),
@@ -227,7 +228,7 @@ export function SupportCallProvider({ children }: { children: React.ReactNode })
         const a = activeRef.current;
         if (a && a.callId === p.callId) {
           toast.info(p.endedBy === "user" ? `${a.userName} ended the call` : "Call ended");
-          finish(a.callId, a.userName, a.answeredAt, a.userId);
+          finish(a);
         }
       }),
       // The caller (app) sends the offer after we accept; we answer it.
@@ -296,7 +297,7 @@ export function SupportCallProvider({ children }: { children: React.ReactNode })
   useEffect(() => {
     if (!active) return;
     const original = document.title;
-    const secs = Math.max(0, Math.round((now - active.answeredAt) / 1000));
+    const secs = secondsOf(active, now);
     document.title = `📞 ${active.userName} · ${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`;
     return () => { document.title = original; };
   }, [active, now]);
@@ -345,7 +346,7 @@ export function SupportCallProvider({ children }: { children: React.ReactNode })
           })}
 
           {active && (() => {
-            const secs = Math.max(0, Math.round((now - active.answeredAt) / 1000));
+            const secs = secondsOf(active, now);
             const connected = active.state === "connected";
             const ctx = callers[active.userId];
             const stateLabel = connected ? "ON CALL" : active.state === "reconnecting" ? "RECONNECTING…" : "CONNECTING…";
