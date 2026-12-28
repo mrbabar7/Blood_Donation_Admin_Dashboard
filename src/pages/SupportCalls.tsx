@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { adminApi } from "../api/admin";
 import { useRealtime } from "../context/RealtimeContext";
+import { useAdminAuth } from "../context/AdminAuthContext";
 import { useSupportCall } from "../context/SupportCallContext";
 import { Avatar, Empty, PageHeader, Pager, SearchInput, SkeletonRows, Switch, Tabs, useDebounced, useLoad } from "../ui/kit";
 import { Drawer, useToast } from "../ui/overlays";
@@ -23,8 +24,15 @@ const OUTCOME: Record<string, string> = { resolved: "Resolved", follow_up: "Need
 const END_REASON: Record<string, string> = { ended: "Ended normally", caller_cancelled: "Caller hung up before an answer", no_answer: "Nobody answered in time", no_agents: "No agent was available", agent_disconnected: "Agent disconnected" };
 
 export default function SupportCalls() {
+  const { hasPermission } = useAdminAuth();
+  // Reached by typing the address: the menu hides it, and the server refuses the data either way.
+  if (!hasPermission("support_calls")) return <Empty icon="lock" title="You don't have access to support calls" hint="A platform admin can add “Support calls” to your role in Team & roles." />;
+  return <SupportCallsPage />;
+}
+
+function SupportCallsPage() {
   const { subscribe } = useRealtime();
-  const { available, setAvailable, active } = useSupportCall();
+  const { status: myStatus, available, saving, setAvailable, active } = useSupportCall();
   const [params] = useSearchParams();
   const [status, setStatus] = useState("all");
   const [mine, setMine] = useState(false);
@@ -40,12 +48,18 @@ export default function SupportCalls() {
   const refreshAll = () => { list.reload(); stats.reload(); queue.reload(); };
 
   useEffect(() => {
-    const offs = ["support_call:updated", "support_call:missed", "support_call:ended", "support_call:taken", "support_call:incoming"].map((ev) => subscribe(ev, refreshAll));
+    const offs = ["support_call:updated", "support_call:missed", "support_call:ended", "support_call:taken", "support_call:incoming", "support_call:team_availability"].map((ev) => subscribe(ev, refreshAll));
     return () => offs.forEach((o) => o());
   }, [subscribe]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const s = stats.data;
   const hasAgents = !!s && s.agentsOnline > 0;
+  const me = {
+    available: { dot: "on", label: "Available", title: "You're available for calls", hint: "Calls ring on this dashboard with a sound, on any page." },
+    away: { dot: "off", label: "Away", title: "You're away", hint: "You won't ring. If nobody else is available, users see that support is unavailable and are offered chat." },
+    busy: { dot: "busy", label: "Busy", title: active ? `On a call with ${active.userName}` : "You're on a call in another tab", hint: active ? "Use the call panel at the bottom-right. Shortcuts: M to mute, Alt+E to end." : "New calls won't ring until it ends." },
+    offline: { dot: "off", label: "Offline", title: "Reconnecting…", hint: "You can't receive calls until the dashboard is connected again. Your status is kept." },
+  }[myStatus];
 
   return (
     <div>
@@ -62,19 +76,19 @@ export default function SupportCalls() {
       <section className="console">
         <div className="row" style={{ gap: 16, alignItems: "center", flexWrap: "wrap" }}>
           <div className="row" style={{ gap: 14, flex: "1 1 320px", minWidth: 0 }}>
-            <span className={`console-dot ${active ? "busy" : available ? "on" : "off"}`}><Icon name="phone" size={22} /></span>
+            <span className={`console-dot ${me.dot}`}><Icon name="phone" size={22} /></span>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontFamily: "var(--font-display)", fontWeight: 650, fontSize: 18 }}>{active ? `On a call with ${active.userName}` : available ? "You're available for calls" : "You're away"}</div>
-              <div className="muted" style={{ fontSize: 13 }}>{active ? "Use the call panel at the bottom-right. Shortcuts: M to mute, Alt+E to end." : available ? "Calls ring on this dashboard with a sound, on any page." : "You won't ring. Callers hear “no agent available” if nobody else is on."}</div>
+              <div style={{ fontFamily: "var(--font-display)", fontWeight: 650, fontSize: 18 }}>{me.title}</div>
+              <div className="muted" style={{ fontSize: 13 }}>{me.hint}</div>
             </div>
           </div>
           <label className="row" style={{ gap: 10, padding: "8px 14px", border: "1px solid var(--border)", borderRadius: 12, background: "var(--surface)", cursor: "pointer" }}>
-            <Switch checked={available} onChange={setAvailable} label="Available for calls" />
-            <span style={{ fontWeight: 600 }}>{available ? "Available" : "Away"}</span>
+            <Switch checked={available} onChange={setAvailable} disabled={saving || myStatus === "offline"} label="Available for calls" />
+            <span data-testid="my-support-status" style={{ fontWeight: 600 }}>{me.label}</span>
           </label>
           <MicTest />
         </div>
-        {s && !hasAgents && <div className="row" style={{ gap: 8, marginTop: 14, padding: "9px 12px", borderRadius: 10, background: "var(--crimson-soft)", color: "var(--crimson)", fontSize: 13, fontWeight: 600 }}><Icon name="alert" size={15} />No agent is available right now — anyone who calls hears “no agent available”.</div>}
+        {s && !hasAgents && <div className="row" style={{ gap: 8, marginTop: 14, padding: "9px 12px", borderRadius: 10, background: "var(--crimson-soft)", color: "var(--crimson)", fontSize: 13, fontWeight: 600 }}><Icon name="alert" size={15} />No agent is free right now. Users see this before calling and are offered chat.</div>}
       </section>
 
       <div className="grid grid-stack" style={{ gridTemplateColumns: "repeat(6, minmax(0,1fr))", marginBottom: 16 }}>

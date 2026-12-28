@@ -18,8 +18,11 @@ type Active = { callId: string; userId: string; userName: string; userRole: stri
 type WrapUp = { callId: string; userId: string; userName: string; seconds: number; notes: string };
 type CallerCtx = { user: any; donor: any; calls: { total: number; missed: number; last: any }; chat: any };
 
-const Ctx = createContext<{ available: boolean; setAvailable: (v: boolean) => void; active: Active | null; incomingCount: number }>({
-  available: true, setAvailable: () => {}, active: null, incomingCount: 0,
+/** What the server counts this agent as. Busy comes from the call itself and can't be set by hand. */
+export type SupportStatus = "available" | "away" | "busy" | "offline";
+
+const Ctx = createContext<{ status: SupportStatus; available: boolean; saving: boolean; setAvailable: (v: boolean) => void; active: Active | null; incomingCount: number }>({
+  status: "offline", available: false, saving: false, setAvailable: () => {}, active: null, incomingCount: 0,
 });
 export const useSupportCall = () => useContext(Ctx);
 
@@ -27,10 +30,14 @@ const RING_SECONDS = 60;
 
 export function SupportCallProvider({ children }: { children: React.ReactNode }) {
   const { admin, hasPermission } = useAdminAuth();
-  const { subscribe, emit, emitAck, canTakeCalls } = useRealtime();
+  const { connected, subscribe, emit, emitAck, canTakeCalls, liveCallId } = useRealtime();
   const toast = useToast();
 
-  const [available, setAvailableState] = useState(true);
+  // Kept by the server on the account: this page shows it and asks for changes, but never decides it.
+  const [available, setAvailableState] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [serverCallId, setServerCallId] = useState<string | null>(null);
+  const declined = useRef<Set<string>>(new Set());
   const [incoming, setIncoming] = useState<Incoming[]>([]);
   const [active, setActive] = useState<Active | null>(null);
   const [wrapUp, setWrapUp] = useState<WrapUp | null>(null);
@@ -53,9 +60,11 @@ export function SupportCallProvider({ children }: { children: React.ReactNode })
   const pendingIce = useRef<RTCIceCandidateInit[]>([]);
   const activeRef = useRef<Active | null>(null);
   activeRef.current = active;
+  liveCallId.current = active?.callId ?? null;
   const ctxRef = useRef<AudioContext | null>(null);
 
   const allowed = !!admin && hasPermission("support_calls") && canTakeCalls;
+  const status: SupportStatus = !connected ? "offline" : !allowed ? "away" : active || serverCallId ? "busy" : available ? "available" : "away";
 
   // ---------- tick (timers) ----------
   useEffect(() => {
@@ -153,7 +162,7 @@ export function SupportCallProvider({ children }: { children: React.ReactNode })
     }
   };
 
-  const decline = (callId: string) => setIncoming((l) => l.filter((x) => x.callId !== callId));
+  const decline = (callId: string) => { declined.current.add(callId); setIncoming((l) => l.filter((x) => x.callId !== callId)); };
 
   const endCall = () => {
     const a = activeRef.current;
@@ -169,14 +178,43 @@ export function SupportCallProvider({ children }: { children: React.ReactNode })
     setMuted(!track.enabled);
   };
 
-  const setAvailable = (v: boolean) => { setAvailableState(v); emit("support_call:set_available", { available: v }); };
-  useEffect(() => { if (allowed) emit("support_call:set_available", { available }); }, [allowed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setAvailable = async (v: boolean) => {
+    if (!connected || saving) return;
+    setSaving(true);
+    const res = await emitAck("support_call:set_available", { available: v });
+    setSaving(false);
+    if (!res?.ok) { toast.error("Your status wasn't changed. Please try again."); return; }
+    setAvailableState(res.available);
+    if (!res.available) setIncoming([]);
+  };
+
+  // Our status as the server has it: when the page connects or reconnects, and on every change,
+  // including one made in another tab.
+  useEffect(() => {
+    const offs = [
+      subscribe("admin_joined", (p: any) => {
+        setAvailableState(!!p?.available);
+        setServerCallId(p?.callId ?? null);
+        const a = activeRef.current;
+        if (a && a.callId !== p?.callId) {
+          toast.info("The call ended while the dashboard was disconnected.");
+          finish(a.callId, a.userName, a.answeredAt, a.userId);
+        }
+      }),
+      subscribe("support_call:status", (p: any) => { setAvailableState(!!p?.available); setServerCallId(p?.callId ?? null); }),
+    ];
+    return () => offs.forEach((o) => o());
+  }, [subscribe, finish, toast]);
+
+  // Offline, ringing calls may have ended without us hearing. The server rings again after we reconnect.
+  useEffect(() => { if (!connected) setIncoming([]); }, [connected]);
 
   // ---------- realtime events ----------
   useEffect(() => {
     if (!allowed) return;
     const offs = [
       subscribe("support_call:incoming", (p: Incoming) => {
+        if (declined.current.has(p.callId)) return;
         setIncoming((l) => (l.some((x) => x.callId === p.callId) ? l : [...l, p]));
       }),
       subscribe("support_call:taken", (p: any) => {
@@ -269,7 +307,7 @@ export function SupportCallProvider({ children }: { children: React.ReactNode })
   const fmt = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
   return (
-    <Ctx.Provider value={{ available, setAvailable, active, incomingCount: incoming.length }}>
+    <Ctx.Provider value={{ status, available, saving, setAvailable, active, incomingCount: incoming.length }}>
       {children}
       <audio ref={audioRef} autoPlay playsInline />
 

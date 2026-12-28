@@ -22,7 +22,9 @@ const Ctx = createContext<{
   // Emit with an acknowledgement callback (used by call accept).
   emitAck: (event: string, payload?: any) => Promise<any>;
   canTakeCalls: boolean;
-}>({ connected: false, live: null, refreshLive: () => {}, subscribe: () => () => {}, emit: () => {}, emitAck: async () => null, canTakeCalls: false });
+  // The support call this page is showing, so a reconnection can pick it up again.
+  liveCallId: React.MutableRefObject<string | null>;
+}>({ connected: false, live: null, refreshLive: () => {}, subscribe: () => () => {}, emit: () => {}, emitAck: async () => null, canTakeCalls: false, liveCallId: { current: null } });
 
 export const useRealtime = () => useContext(Ctx);
 
@@ -34,6 +36,9 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   const [live, setLive] = useState<LiveCounts | null>(null);
   const [canTakeCalls, setCanTakeCalls] = useState(false);
   const socketRef = useRef<Socket | null>(null);
+  const liveCallId = useRef<string | null>(null);
+  // Available for support calls, as the server last said.
+  const onDuty = useRef(false);
   const handlers = useRef<Map<string, Set<Handler>>>(new Map());
 
   // Every trigger (the 20 s poll, socket events, page actions) funnels through one coalescer: a burst of events
@@ -71,9 +76,13 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     });
     socketRef.current = socket;
 
-    const join = () => { const t = getAdminToken(); if (t) socket.emit("admin_join", t); };
+    const join = () => { const t = getAdminToken(); if (t) socket.emit("admin_join", t, { answersPing: true, callId: liveCallId.current }); };
     socket.on("connect", join);
-    socket.on("admin_joined", (info: any) => { setConnected(true); setCanTakeCalls(!!info?.canTakeCalls); });
+    socket.on("admin_joined", (info: any) => { setConnected(true); setCanTakeCalls(!!info?.canTakeCalls); onDuty.current = !!info?.canTakeCalls && !!info?.available; });
+    // Our own support status, sent whenever it changes on the server.
+    socket.on("support_call:status", (p: any) => { setCanTakeCalls(!!p?.canTakeCalls); onDuty.current = !!p?.canTakeCalls && !!p?.available; });
+    // The server checks that this page really responds before it counts us as available.
+    socket.on("support_call:ping", (reply: any) => { if (typeof reply === "function") reply(); });
     socket.on("disconnect", () => setConnected(false));
     // A handshake the server refused is not retried automatically by
     // socket.io. Retry after a pause only if we still hold a token (a dead
@@ -89,6 +98,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     socket.on("session_expired", () => { window.setTimeout(() => { if (getAdminToken()) socket.connect(); }, 1000); });
 
     const events = [
+      "admin_joined", "support_call:status", "support_call:team_availability",
       "support:new_message", "support:read", "support:conversation_updated", "support:note", "support:typing",
       "chat:flag", "chat:auto_muted", "admin:notification", "admin:data",
       "support_call:incoming", "support_call:taken", "support_call:updated", "support_call:missed", "support_call:ended", "support_call:offer", "support_call:ice", "support_call:answer",
@@ -115,7 +125,9 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!admin) return;
     refreshLive();
-    const id = window.setInterval(() => { if (document.visibilityState === "visible") refreshLive(); }, POLL_MS);
+    // A hidden tab stops polling, and so reaches the idle lock. Someone available for support calls is
+    // waiting on duty: their tab keeps going, or they would be signed out before a call could ring.
+    const id = window.setInterval(() => { if (document.visibilityState === "visible" || onDuty.current) refreshLive(); }, POLL_MS);
     const onVis = () => { if (document.visibilityState === "visible") refreshLive(); };
     document.addEventListener("visibilitychange", onVis);
     return () => { window.clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
@@ -127,5 +139,5 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     document.title = live && live.unreadChats > 0 ? `(${live.unreadChats}) ${base}` : base;
   }, [live?.unreadChats]);
 
-  return <Ctx.Provider value={{ connected, live, refreshLive, subscribe, emit, emitAck, canTakeCalls }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ connected, live, refreshLive, subscribe, emit, emitAck, canTakeCalls, liveCallId }}>{children}</Ctx.Provider>;
 }
